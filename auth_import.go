@@ -383,14 +383,14 @@ func convertImportRecord(record map[string]any, index int) (authImportItem, erro
 	fileName := importCredentialFileName(email, planType, accountID, index)
 	warnings := make([]string, 0, 3)
 	if refreshToken == "" {
-		warnings = append(warnings, "无 Refresh Token，Access Token 过期后无法自动续期")
+		warnings = append(warnings, "缺少刷新凭据，访问凭据过期后无法自动续期")
 	}
 	if accountID == "" {
-		warnings = append(warnings, "缺少 account_id，部分 Codex 请求可能不可用")
+		warnings = append(warnings, "缺少账号编号，部分 Codex 请求可能不可用")
 	}
 	if expiresAt != "" {
 		if parsed, err := time.Parse(time.RFC3339, expiresAt); err == nil && !parsed.After(time.Now()) {
-			warnings = append(warnings, "Access Token 已过期")
+			warnings = append(warnings, "访问凭据已过期")
 		}
 	}
 	return authImportItem{

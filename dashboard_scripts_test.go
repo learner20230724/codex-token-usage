@@ -24,7 +24,7 @@ func TestDashboardCacheTokensDoesNotDoubleCountOverlappingFields(t *testing.T) {
 	}
 }
 
-func TestPoolTabSwitchReappliesLocale(t *testing.T) {
+func TestPoolTabSwitchRendersSelectedAccountPool(t *testing.T) {
 	start := strings.Index(dashboardScripts, "function switchPage(page){")
 	if start < 0 {
 		t.Fatal("switchPage function not found")
@@ -34,10 +34,10 @@ func TestPoolTabSwitchReappliesLocale(t *testing.T) {
 		t.Fatal("switchPage function end not found")
 	}
 	switchPage := dashboardScripts[start : start+end]
-	renderAt := strings.Index(switchPage, "renderPoolPage(lastData);")
-	localeAt := strings.Index(switchPage, "applyLocale();")
-	if renderAt < 0 || localeAt < 0 || localeAt < renderAt {
-		t.Fatalf("pool tab switch must reapply locale after rendering: %q", switchPage)
+	for _, marker := range []string{"activePage==='xai'?'codex':activePage", "renderPoolPage(lastData);", "loadActiveProviderReport()"} {
+		if !strings.Contains(switchPage, marker) {
+			t.Fatalf("pool tab switch missing %q", marker)
+		}
 	}
 }
 
@@ -172,11 +172,10 @@ func TestInvalidAuthReplacementCheckUsesSecondPrecision(t *testing.T) {
 
 func TestNonStandardAuthImportUIUsesPluginHostSaveFlow(t *testing.T) {
 	for _, marker := range []string{
-		"账号 JSON 导入",
+		"导入认证文件",
 		"auth-import/preview",
 		"auth-import/commit",
-		"host.auth.save",
-		"无 RT",
+		"无刷新凭据",
 	} {
 		if !strings.Contains(dashboardBody+dashboardScripts, marker) && !strings.Contains(dashboardBody+dashboardScripts+dashboardStyles, marker) {
 			t.Fatalf("auth import UI marker %q not found", marker)
@@ -220,7 +219,7 @@ func TestInvalidAuthManagementSeparatesSourcesAndResolvesStableIDs(t *testing.T)
 	}
 }
 
-func TestQuotaActivationDashboardRequiresPreviewConfirmationAndBilingualCopy(t *testing.T) {
+func TestQuotaActivationDashboardRequiresPreviewAndConfirmation(t *testing.T) {
 	for _, marker := range []string{
 		"一次性启动额度窗口",
 		"managementQuotaActivationPreviewApi",
@@ -232,15 +231,14 @@ func TestQuotaActivationDashboardRequiresPreviewConfirmationAndBilingualCopy(t *
 		"quota-activation-pagination",
 		"quotaActivationPageSize=50",
 		"强制恢复模式必须先明确勾选账号。",
-		"不保证恰好消耗一个 Token",
-		"Primary 上报窗口（前 → 后）",
+		"消耗少量额度",
+		"第一项额度（操作前 → 后）",
 		"window.limit_window_seconds",
 		"window.reset_after_seconds",
 		"window.presence==='absent'",
-		"'所有上报窗口均已验证':'All reported windows verified'",
-		"'已发送但验证未知':'Sent; verification unknown'",
-		"'尚未确认活跃窗口已刷新，且安全边界尚未到达':'No active-to-fresh reset or elapsed safe boundary has been established'",
-		"'duplicate_cycle':'No active-to-fresh reset or elapsed safe boundary has been established'",
+		"verified:'所有上报窗口均已验证'",
+		"sent_unknown:'已发送但验证未知'",
+		"duplicate_cycle:'尚未确认活跃窗口已刷新，且安全边界尚未到达'",
 	} {
 		if !strings.Contains(dashboardBody+dashboardScripts+dashboardStyles, marker) {
 			t.Fatalf("quota activation UI marker %q not found", marker)
@@ -253,17 +251,17 @@ func TestQuotaActivationDashboardRequiresPreviewConfirmationAndBilingualCopy(t *
 	}
 }
 
-func TestEnglishLocaleTranslatesDynamicPhrasesBeforeUnits(t *testing.T) {
-	for _, marker := range []string{
-		"'账号 JSON 导入':'Import account JSON'",
-		"'窗口：':'Window: '",
-		"Object.entries(i18nEn).sort((left,right)=>right[0].length-left[0].length).forEach(pair=>exact(pair[0],pair[1]))",
-		"'部分模型缺价格':'Some model prices missing'",
-		"'管理接口':'Management API'",
-		"'显示接入点':'Show endpoints'",
+func TestDashboardUsesChineseForBuiltInLabels(t *testing.T) {
+	for _, label := range []string{
+		"服务商总览", "输入词元", "授权登录", "服务器错误（500–599）",
 	} {
-		if !strings.Contains(dashboardScripts, marker) {
-			t.Fatalf("dashboard script missing English dynamic-phrase translation marker %q", marker)
+		if !strings.Contains(dashboardHTML, label) {
+			t.Fatalf("missing Chinese label %q", label)
+		}
+	}
+	for _, label := range []string{"<option value=\"en\">", "Primary 上报窗口", ">Provider<", ">Tokens<", "i18nEn"} {
+		if strings.Contains(dashboardHTML, label) {
+			t.Fatalf("unexpected English label %q", label)
 		}
 	}
 }

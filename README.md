@@ -1,8 +1,6 @@
-# CPA Token Usage
+# CPA 用量统计
 
-CPA Token Usage is a CLIProxyAPI plugin for Codex account operation dashboards and AI provider usage analytics.
-
-Current version: `0.1.46-team.2`
+适用于 CLIProxyAPI 的中文用量统计插件。当前版本为 `0.1.46-team.3`。
 
 ## 组内用量
 
@@ -28,37 +26,21 @@ Current version: `0.1.46-team.2`
 
 ### 安装组内版
 
-从 [fork 的发布页](https://github.com/learner20230724/codex-token-usage/releases)下载与 CLIProxyAPI 主机系统和架构匹配的压缩包，按[下文安装步骤](#install-manually)放入原插件所在目录。升级时沿用同一个插件标识和用量数据库。替换前备份旧插件文件，重启 CLIProxyAPI 让新版本生效。首次先在测试实例验证。
+从[发布页](https://github.com/learner20230724/codex-token-usage/releases)下载与 CLIProxyAPI 主机系统和架构匹配的压缩包，按[下文安装步骤](#手动安装)放入原插件所在目录。升级时沿用同一个插件标识和用量数据库。替换前备份旧插件文件，重启 CLIProxyAPI 让新版本生效。首次先在测试实例验证。
 
-## Features
+## 功能
 
-- Codex account pool dashboard with pagination, saved sorting, quota bars, 7d/month quota estimates, cost estimates, and light/dark compatible UI.
-- AI provider pages grouped by CPA endpoint name, separated from Codex OAuth account-pool pricing and quota calculations.
-- CPA v8 grouped `api-keys.codex` and legacy `codex-api-key` support. Codex API-key traffic is attributed per configured credential; unattributed traffic remains in provider totals, not the OAuth pool.
-- Codex provider pages and exports show the last explicitly reported primary and secondary quota percentages, observation times and reset times. The summary API also returns `expires_at` (Unix seconds): the upstream reset time when available, otherwise observation time plus 24 hours. An expired observation remains visible as historical data. Missing quota is not zero; this feature sends no quota probes.
-- Per-provider operations pages show status counts (including 401, 402, 403, 429 and 5xx), usage and estimated cost trends, paginated models and requests, and a shared monthly USD budget.
-- Codex 429 auto-ban support with `reset_at` based recovery.
-- 401 invalid-auth protection until the auth JSON file is replaced or removed.
-- Suspicious external quota consumption detection for shared or resold accounts.
-- Optional periodic Codex quota trigger that sends a tiny real Codex request to refresh/start server-reported quota windows.
-- Authenticated Management UI/API workflow for previewing and activating fresh Codex quota windows exactly once per observed account cycle.
-- Runtime diagnostics and local alerts are exposed in summary JSON for troubleshooting and plugin-store validation.
-- CSV / JSON export support; the dashboard exposes account export buttons and the backend can export accounts, providers, models, and recent requests.
-- Built-in price fallbacks plus automatic LiteLLM model price updates.
-- Manual Chinese / English language switch saved in the browser.
-- xAI account-pool dashboard for xAI OAuth JSON credentials, with xAI-specific 401/403/429 and free-usage-exhausted states.
-- xAI accounts are read through CPA `host.auth.list/get/get_runtime` when available, with filesystem fallback for older CPA versions; account rows classify Free, Super, and Heavy tiers from auth metadata.
-- Non-standard Codex credential import converts ChatGPT Session, sub2api/account-product, 9router, Codex auth.json, AxonHub, Codex-Manager, and generic nested token JSON through CPA `host.auth.save`, with preview, conflict detection, and no-refresh-token warnings.
-- Optional Codex/xAI Session affinity for scheduler requests: the same Session can stay on the same account; without a usable binding, filtered candidates follow CPA `routing.strategy` (`fill-first` or `round-robin`).
-- Optional account-protection scheduling for Codex OAuth accounts: per-plan concurrency hard limits and rolling-window Token soft demotion.
-- Account-protection and error filtering preserve CPA `fill-first` or `round-robin` selection within the highest-priority candidate tier.
-- Configured accounts with no real requests display zero quota even when background health probes have captured quota headers.
-- Provider-aware cache read/write normalization keeps OpenAI-compatible and Anthropic-style usage, cache hit rates, and cost estimates consistent.
-- Summary cache keys are canonicalized and bounded in memory and SQLite for long-running installations.
+- **账号用量**显示 Codex 和 xAI 账号的用量、缓存命中率、请求状态和最近额度。支持搜索、排序和分页。
+- **服务商总览**按接入点汇总用量、费用估算、模型、密钥和请求。每个接入点可设置共享月预算。
+- **按密钥统计**支持 CLIProxyAPI 第 8 版的 `api-keys.codex` 和旧版 `codex-api-key`。匹配不到具体凭据的调用会计入服务商汇总。
+- **额度和账号状态**支持限流自动禁用、到期恢复、失效凭据管理以及疑似站外用量提示。xAI 另有免费额度耗尽、短期限流和权限拒绝状态。
+- **认证文件导入**支持从 ChatGPT 会话、sub2api、9router、Codex、AxonHub、Codex-Manager 等来源转换。先识别并预览，再处理同名冲突和缺少刷新凭据的提示。
+- **日志导出**提供中文表格和可供程序读取的结构化数据。费用估算使用公开的 LiteLLM 模型价格表，插件内置备用价格。
+- **可选调度**支持会话固定账号及按套餐保护并发与近期用量。未绑定账号时遵循网关的路由策略。
 
-## Install Manually
+## 手动安装
 
-Download the matching release zip, then place the dynamic library under the CLIProxyAPI plugin directory:
+从发布页下载与 CLIProxyAPI 主机系统和架构匹配的压缩包，把动态库放到插件目录。
 
 ```text
 plugins/linux/amd64/codex-token-usage.so
@@ -66,11 +48,11 @@ plugins/windows/amd64/codex-token-usage.dll
 plugins/darwin/arm64/codex-token-usage.dylib
 ```
 
-Restart CLIProxyAPI after replacing the file.
+替换插件文件后重启 CLIProxyAPI。
 
-## Configuration
+## 配置
 
-The plugin is configured under:
+在 CLIProxyAPI 的配置文件中设置 `plugins.configs.codex-token-usage`。示例：
 
 ```yaml
 plugins:
@@ -82,12 +64,12 @@ plugins:
 
       开启定时额度触发（不建议账号多的情况下开启）: false
       触发间隔分钟: 10
-      触发模式: probe
+      触发模式: 探测请求
       最大并发账号数: 1
       单账号超时秒数: 20
       单账号最小冷却分钟: 10
 
-      同一个Session优先固定到同一个账号: true
+      同一会话优先使用同一账号: true
       自动更新模型价格表: true
       模型价格更新间隔小时: 6
       模型价格表地址: https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json
@@ -96,26 +78,30 @@ plugins:
       用量保留天数: 90
       额度触发记录保留天数: 30
       请求明细保留天数: 30
+      后台预计算模式: 按需更新
+      用量汇总缓存有效秒数: 30
+      后台状态维护间隔秒数: 180
+      活跃统计时段保留秒数: 120
 
       provider_budgets_usd:
         "Codex · My Endpoint": 100.00
 
       开启账号保护调度（可能会影响缓存）: false
-      Free 并发上限: 2
+      免费版并发上限: 2
       Plus 并发上限: 5
-      K12 并发上限: 5
-      Team 并发上限: 5
+      基础教育版并发上限: 5
+      团队版并发上限: 5
       Pro 并发上限: 10
-      Free 5 分钟 Token 上限: 2000000
-      Plus 5 分钟 Token 上限: 8000000
-      K12 5 分钟 Token 上限: 8000000
-      Team 5 分钟 Token 上限: 8000000
-      Pro 5 分钟 Token 上限: 12000000
-      账号保护 Token 窗口秒数: 300
+      免费版五分钟词元上限: 2000000
+      Plus 五分钟词元上限: 8000000
+      基础教育版五分钟词元上限: 8000000
+      团队版五分钟词元上限: 8000000
+      Pro 五分钟词元上限: 12000000
+      账号保护用量周期秒数: 300
       账号保护预约超时秒数: 900
 ```
 
-English config keys are also accepted:
+也可以使用旧版英文配置键。
 
 ```yaml
 quota_trigger_enabled: false
@@ -147,115 +133,95 @@ account_protection_token_window_seconds: 300
 account_protection_reservation_ttl_seconds: 900
 ```
 
-Quota trigger defaults to off and is not recommended for large account pools. `probe` mode sends a real minimal Codex model request, so it can consume a small amount of tokens and may affect quota. Probe results are account-health inputs: 401 and 402 update invalid-auth state, 403 follows the same repeated-failure threshold as normal traffic, 429 creates an auto-ban, and a successful probe clears recovered state. Accounts already restricted by 401, 402, 403, or 429 remain eligible for health rechecks after the configured cooldown, including when an older quota snapshot is still full. The legacy Chinese key `开启定时额度触发` and the legacy `quota` mode remain accepted for compatibility.
+新版配置面板使用中文字段。旧版中文配置键和英文配置键仍可读取。对同一个设置同时填写新旧键时，新版中文键优先。配置模式「按需更新」对应 `active_dirty`，「完整更新」对应 `legacy`。
 
-## Provider Operations and Budgets
+定时额度触发默认关闭。启用后会发送最小模型请求，消耗少量实际额度。收到 401、402 或重复 403 时会更新账号状态，收到 429 时会临时禁用账号。已受限的账号会在冷却后重新检查。旧版 `quota` 触发模式会按探测请求执行。
 
-- `GET /v0/management/plugins/codex-token-usage/provider-report?provider=<exact-provider-id>&window=24h&model_page=1&recent_page=1` requires CPA Management authentication. Use the exact `providers[].provider` value from the summary API. The response includes `totals`, `statuses`, hourly or daily `trend`, `models` (20 per page), `recent` (30 per page), page flags, and `budget`.
-- Set a budget from the provider page or in CPA's `provider_budgets_usd` mapping; leave the amount blank in the dashboard to remove it. It is saved on the server and shared by all management clients. CPA replaces the budget mapping as a whole when patching it; avoid editing budgets simultaneously from different sessions.
-- Budgets use the CPA server's local calendar month regardless of the selected report window. The dashboard warns at 80% and marks the budget reached at 100%. Unpriced tokens are reported separately. Cost uses current model prices and retained usage; configure at least 31 days of usage retention to cover a full calendar month. Estimates are not upstream charges or balances. Budgets do not send requests or alerts and do not block traffic.
+## 服务商用量与预算
 
-## One-shot quota-window activation
+- 服务商报表接口为 `GET /v0/management/plugins/codex-token-usage/provider-report?provider=<服务商标识>&window=24h&model_page=1&recent_page=1`。使用汇总接口返回的服务商标识。报表包含汇总、状态、趋势、模型、最近请求、分页和预算。
+- 在接入点页面设置共享预算，或编辑 `provider_budgets_usd`。在页面清空金额会移除预算。预算按服务端所在时区的自然月计算，达到 80% 会显示接近预算，达到 100% 会标记预算已到。
+- 费用按当前模型价格及保留的用量记录估算，未定价词元单独列出。若要覆盖整个自然月，用量记录至少保留 31 天。
+- 服务商额度来自最近一次明确报告的上游观测，显示剩余或已用比例与采集、刷新时间。接口的 `expires_at` 是有效截止时间，优先使用上游刷新时间。上游未提供时，有效期为采集后 24 小时。过期记录可用于回看。
+- 管理端下载的表格使用中文列名。直接调用导出接口时，可用 `locale=zh-CN` 选择中文表格。结构化数据保留固定字段名。
 
-The dashboard action **Activate quota windows once** is independent of the periodic trigger and works while `quota_trigger_enabled` remains `false`:
+## 一次性启动额度
 
-1. Preview reads quota without model generation and lists every exact Codex auth record separately, including multiple seats with the same email.
-2. The default decision requires an enabled, unexpired Codex credential with at least one explicitly reported quota window and every reported window completely fresh. An explicitly `null` window is absent and does not block another valid reported window; omitted presence, zero reported windows, contradictory values, positive usage/tokens, or a countdown shorter than the server-reported duration are not fresh eligibility.
-3. Window names are opaque API slots, not duration promises: the UI shows each window's server-reported `limit_window_seconds`, `reset_after_seconds`, presence, usage, and reset time. For example, an account may report a seven-day `primary_window` and an explicitly null `secondary_window`.
-4. After explicit acknowledgement, a confirmed run revalidates the exact auth identity and quota, reserves a stable cycle key, and sends one fixed compact Codex request per selected account. A fresh full-duration window's moving `reset_at` is not part of that key. A later fresh cycle becomes distinct either after a prior safe window boundary has passed or after durable valid observations show the guarded cycle active and then show every reported window full/fresh again. The active-to-fresh policy intentionally accepts one authoritative fresh server read after prior active evidence so event-driven or manual resets need not wait for a scheduled boundary. That refresh observation is persisted once on the predecessor, making its successor key stable across preview, run revalidation, restart, and definite pre-send retry. Repeated fresh reads cannot mint another successor; the successor must itself be observed active before a later fresh read can create another generation. An ambiguous send without active-to-fresh evidence or a safe elapsed boundary stays blocked rather than risking a duplicate.
-5. The result reports `verified`, `partial`, `failed_before_send`, `sent_unknown`, or an explainable skip. Verification requires positive usage/tokens or a full-duration-to-shorter-countdown transition for every reported target window. Reset-time movement alone is not evidence, explicitly absent windows do not force `partial`, and ambiguous or partially verified sends are never retried automatically.
+该功能与定时触发独立。开启前先核对选中账号的额度状态。
 
-The request is the smallest fixed request currently used by this plugin; it is a real request and can consume a small amount of quota. The API does not enforce an exact one-token output, so this feature makes no exact-token-cost claim. Force recovery mode bypasses only the fresh-window decision and requires explicit auth indexes; it never bypasses disabled, expired, provider, identity, credential, unknown-presence, zero-window, contradictory-quota, or quota-read safety checks.
+1. **预览。** 读取各个账号的额度，可区分同一邮箱下的不同凭据。默认要求账号已启用、尚未过期，并且已报告的额度都处于刚恢复的状态。上游明确表示某项额度不存在时，按其余已报告额度判断。
+2. **核对。** 每项额度显示上游提供的周期、剩余时间、使用量和刷新时间。有矛盾、用量、缩短的倒计时或缺少关键信息时，按页面状态决定是否可执行。
+3. **确认。** 勾选账号并确认后，逐个重查账号和额度，每个选中账号发送一次最小真实模型请求。这个请求会消耗少量实际额度。强制恢复模式只放宽刚恢复状态的判断，仍要求明确选中账号、凭据有效、身份可靠且额度可读取。
+4. **查结果。** 状态包括验证成功、部分验证、未获得成功模型响应、已发送但验证结果未知和跳过。判定依据包括用量增加或倒计时缩短。部分验证和结果未知时不会自动重试。
 
-Management routes (all protected by CPA Management authentication) are:
+插件按账号和额度周期记录执行结果。下一次可执行周期需要此前周期已结束，或有明确记录显示额度从已使用变为全部恢复。预览和执行记录保存在插件数据库中。
+
+管理接口均要求管理端认证。
 
 ```text
 POST /v0/management/plugins/codex-token-usage/quota-activation/preview
-GET  /v0/management/plugins/codex-token-usage/quota-activation/preview?id=<preview-id>
+GET  /v0/management/plugins/codex-token-usage/quota-activation/preview?id=<预览编号>
 POST /v0/management/plugins/codex-token-usage/quota-activation/run
-GET  /v0/management/plugins/codex-token-usage/quota-activation/run?id=<run-id>
+GET  /v0/management/plugins/codex-token-usage/quota-activation/run?id=<执行编号>
 ```
 
-Example preview body:
+预览请求示例：
 
 ```json
 {"force": false, "auth_indexes": []}
 ```
 
-A completed preview returns a short-lived one-time confirmation token. Pass that token, the preview ID, and an explicit subset of preview-eligible auth indexes to the run endpoint. Preview/run state and cycle reservations are persisted in the plugin SQLite database. Credentials, internal auth IDs/file names, authorization headers, cookies, and raw upstream bodies are not returned; credentials, headers, cookies, and raw bodies are not persisted. A periodic trigger round and a one-shot run share an exclusion gate and cannot dispatch concurrently.
+预览完成后，将预览编号、有效期内的一次性确认凭据和选中的认证索引提交给执行接口。一个周期的定时触发与一次性执行会互斥。停用插件可停止后续操作。已成功发送的请求无法撤回。
 
-Rollback is local: disable/remove this plugin and restart CPA if required. This stops future actions but cannot undo a successful upstream request or its intended quota-window effect.
+## 模型价格与文件位置
 
-## Model Price Table
-
-The plugin includes a small built-in fallback price table. By default it also downloads and refreshes the full LiteLLM-style model price table from:
+默认从 LiteLLM 下载完整价格表。
 
 ```text
 https://raw.githubusercontent.com/BerriAI/litellm/main/model_prices_and_context_window.json
 ```
 
-The downloaded file is stored under the current CPA user's data directory:
+| 文件或设置 | 用途 |
+| --- | --- |
+| `~/.cli-proxy-api/plugins/codex-token-usage/usage.db` | 用量记录和状态 |
+| `~/.cli-proxy-api/plugins/codex-token-usage/model_prices.cache` | 下载的模型价格缓存。旧版 `model_prices.json` 会自动迁移 |
+| `team-members.json` | 放在插件数据目录的成员对应配置 |
+| `CPA_TOKEN_USAGE_DIR` | 指定插件数据目录 |
+| `CPA_MODEL_PRICE_FILE` | 单独指定模型价格缓存路径 |
+| `CPA_CONFIG_PATH` 或旧版 `CPA_CONFIG_FILE` | 指定 CLIProxyAPI 配置路径。否则优先使用进程传入的 `-config` 或 `--config` |
 
-```text
-$HOME/.cli-proxy-api/plugins/codex-token-usage/model_prices.cache
-```
+未指定配置路径时，插件会查找工作目录和 `~/.cli-proxy-api` 下的 `config.yaml`。
 
-The file is about 1.5 MB and is not bundled into release zips, so plugin binaries stay smaller and prices can be refreshed without rebuilding the plugin.
+## 数据保护
 
-To override the location, set:
+- 用量页面和导出中的调用密钥为脱敏值，例如 `sk-****abcd`。原始调用密钥只在服务端用于归并。
+- 插件用量数据库和成员配置须由管理员保护。类 Unix 系统上，新建插件数据目录的权限为 `0700`，数据库、附属文件及修复备份为 `0600`。
+- 额度读取使用的登录凭据只在服务端使用。页面、提示和导出仅展示统计和状态。
+- 导出表格会处理可能被表格软件当作公式的文本。用量写入失败与写入后的状态更新失败分别记录在 `diagnostics.database.ingestion`。
 
-```bash
-CPA_MODEL_PRICE_FILE=/path/to/model_prices.json
-```
-
-`CPA_TOKEN_USAGE_DIR` overrides the shared plugin data directory used by both `usage.db` and, unless `CPA_MODEL_PRICE_FILE` is set, `model_prices.cache`. The cache content is JSON, but the non-JSON extension prevents CPA from treating it as an authentication file. Existing plugin-owned `model_prices.json` files are migrated automatically. `CPA_CONFIG_PATH` (or the legacy `CPA_CONFIG_FILE`) overrides the CPA config path. Otherwise the plugin follows CPA's `-config` / `--config` process argument. Without either override, the canonical `$HOME/.cli-proxy-api/config.yaml` is preferred when present, followed by an existing `$HOME/config.yaml` or `config.yaml` in the process working directory; the final fallback remains `$HOME/.cli-proxy-api/config.yaml`.
-
-## Data Safety
-
-- Access tokens, refresh tokens, id tokens, and API keys are not written to summary JSON, UI, alert output, or exports.
-- Exported account labels that look like API keys are masked as `sk-****abcd`.
-- Local alert data is generated inside summary/export responses only; this version does not send webhooks.
-- Auth JSON files are read only for account identity, provider classification, quota trigger access, and replacement detection. Tokens are used in memory for trigger requests and are not written to summary/export data.
-- For compatibility, the local usage database still retains raw client API keys for per-key statistics. Restrict direct access and backups accordingly. On Unix, new plugin data directories use `0700` and SQLite database files, sidecars, and new SQLite repair backups use `0600`. Existing directory permissions and Windows ACLs remain administrator-managed.
-- CSV text cells that could be interpreted as spreadsheet formulas are prefixed with an apostrophe. `diagnostics.database.ingestion` exposes process-local counters for usage write failures and separate post-insert state update failures.
-
-## Build
+## 构建与发布
 
 ```bash
 go test ./...
-./build.sh
-./package-release.sh dist
+bash ./build.sh
+bash ./package-release.sh dist
 ```
 
-Release assets are named in the CLIProxyAPI plugin store format:
+发布包按下列格式命名，发布页同时提供 `checksums.txt`。
 
 ```text
-codex-token-usage_0.1.46-team.2_linux_amd64.zip
-codex-token-usage_0.1.46-team.2_linux_arm64.zip
-codex-token-usage_0.1.46-team.2_windows_amd64.zip
-codex-token-usage_0.1.46-team.2_darwin_amd64.zip
-codex-token-usage_0.1.46-team.2_darwin_arm64.zip
-checksums.txt
+codex-token-usage_0.1.46-team.3_linux_amd64.zip
+codex-token-usage_0.1.46-team.3_linux_arm64.zip
+codex-token-usage_0.1.46-team.3_windows_amd64.zip
+codex-token-usage_0.1.46-team.3_darwin_amd64.zip
+codex-token-usage_0.1.46-team.3_darwin_arm64.zip
 ```
 
-## Plugin Store Checklist
+## 常见问题
 
-- Build and upload all required OS / architecture zip files.
-- Include `checksums.txt`.
-- Add screenshots for the Codex account pool, AI provider overview, and a selected AI endpoint page.
-- Document default-off quota trigger behavior and real-probe token cost risk.
-- Confirm `go test ./...` passes before publishing.
-
-## Common Issues
-
-- `未注册 / 未生效`: confirm the file is under the correct plugin directory and restart CLIProxyAPI.
-- `401`: the auth JSON is invalid and will not be used until replaced or removed.
-- `429`: the account is temporarily auto-banned until the observed reset time.
-- Provider not visible: confirm the endpoint still exists in CPA config and refresh the dashboard.
-- If the summary diagnostics report `providers.config_status: missing`, `unreadable` or `invalid`, set `CPA_CONFIG_PATH` in the CPA service to the absolute path of its readable YAML config. The value should point to the same file as CPA's `-config` argument. `partial` means a provider block could not be interpreted.
-- An HTTP 402 is a failed request, not an observed quota percentage. Verify the error through the upstream provider's own dashboard or logs. Restarting or changing the plugin does not restore upstream service or balance.
-- Price missing: check `model_prices.cache` status in the summary JSON and the model price update error if present.
-
-## License
-
-MIT
+- **未注册或未生效。** 核对插件平台、架构和安装目录，替换后重启 CLIProxyAPI。
+- **401。** 认证凭据已失效，更新或删除对应认证文件后可解除状态。
+- **402。** 在服务商后台或日志中核对计费或工作区状态。
+- **429。** 账号暂时被禁用，等待上游额度刷新后恢复。
+- **接入点未列出。** 核对网关配置中的接入点，再刷新报表。若诊断显示配置缺失、不可读或格式无效，将 `CPA_CONFIG_PATH` 指向与网关启动参数一致的配置文件。
+- **费用缺少价格。** 检查模型价格缓存和价格更新状态。

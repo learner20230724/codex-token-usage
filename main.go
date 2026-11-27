@@ -75,6 +75,7 @@ import (
 	"unsafe"
 
 	sqlite3 "github.com/mattn/go-sqlite3"
+	"gopkg.in/yaml.v3"
 )
 
 const (
@@ -87,7 +88,7 @@ const (
 )
 
 var (
-	pluginVersion    = "0.1.46-team.2"
+	pluginVersion    = "0.1.46-team.3"
 	pluginAuthor     = "Codex Token Usage Contributors"
 	pluginRepository = "https://github.com/learner20230724/codex-token-usage"
 )
@@ -131,9 +132,10 @@ type pluginMetadata struct {
 }
 
 type configField struct {
-	Name        string `json:"Name"`
-	Type        string `json:"Type"`
-	Description string `json:"Description"`
+	Name        string   `json:"Name"`
+	Type        string   `json:"Type"`
+	Description string   `json:"Description"`
+	EnumValues  []string `json:"EnumValues,omitempty"`
 }
 
 type capabilities struct {
@@ -462,22 +464,22 @@ func handleMethod(method string, request []byte) ([]byte, error) {
 	case "management.register":
 		return okJSON(managementRegistrationResponse{
 			Routes: []managementRoute{
-				{Method: "GET", Path: "/plugins/codex-token-usage/summary", Description: "Token usage summary JSON."},
-				{Method: "GET", Path: "/plugins/" + pluginID + "/team-usage", Description: "Team usage report."},
-				{Method: "GET", Path: "/plugins/" + pluginID + "/team-quota", Description: "Quota account identity and cached observations."},
-				{Method: "GET", Path: "/plugins/" + pluginID + "/team-members", Description: "Masked team member assignments."},
-				{Method: "POST", Path: "/plugins/" + pluginID + "/team-members", Description: "Save team member assignments."},
-				{Method: "GET", Path: "/plugins/codex-token-usage/provider-report", Description: "Provider usage, cost, and shared budget report."},
-				{Method: "GET", Path: "/plugins/codex-token-usage/export", Description: "Token usage CSV/JSON export."},
-				{Method: "POST", Path: "/plugins/codex-token-usage/autobans/release", Description: "Manually release active Codex 429 auto-bans."},
-				{Method: "POST", Path: "/plugins/codex-token-usage/invalid-auths/resolve", Description: "Resolve deleted, replaced, or runtime-disabled Codex 401 records."},
-				{Method: "POST", Path: "/plugins/codex-token-usage/xai-states/resolve", Description: "Resolve deleted, replaced, runtime-disabled, or manually released xAI account states."},
-				{Method: "POST", Path: "/plugins/codex-token-usage/auth-import/preview", Description: "Preview non-standard Codex auth JSON imports."},
-				{Method: "POST", Path: "/plugins/codex-token-usage/auth-import/commit", Description: "Convert and save non-standard Codex auth JSON imports."},
-				{Method: "POST", Path: "/plugins/codex-token-usage/quota-activation/preview", Description: "Preview one-shot Codex quota-window activation eligibility."},
-				{Method: "GET", Path: "/plugins/codex-token-usage/quota-activation/preview", Description: "Poll a quota activation preview."},
-				{Method: "POST", Path: "/plugins/codex-token-usage/quota-activation/run", Description: "Run one confirmed Codex quota-window activation."},
-				{Method: "GET", Path: "/plugins/codex-token-usage/quota-activation/run", Description: "Poll a one-shot quota activation run."},
+				{Method: "GET", Path: "/plugins/codex-token-usage/summary", Description: "读取用量汇总。"},
+				{Method: "GET", Path: "/plugins/" + pluginID + "/team-usage", Description: "读取组内用量。"},
+				{Method: "GET", Path: "/plugins/" + pluginID + "/team-quota", Description: "读取共享账号及已记录的额度。"},
+				{Method: "GET", Path: "/plugins/" + pluginID + "/team-members", Description: "读取成员及脱敏密钥。"},
+				{Method: "POST", Path: "/plugins/" + pluginID + "/team-members", Description: "保存成员和密钥备注。"},
+				{Method: "GET", Path: "/plugins/codex-token-usage/provider-report", Description: "读取服务商用量、估算费用和共享预算。"},
+				{Method: "GET", Path: "/plugins/codex-token-usage/export", Description: "导出用量表格或结构化数据。"},
+				{Method: "POST", Path: "/plugins/codex-token-usage/autobans/release", Description: "手动解除 Codex 限流禁用。"},
+				{Method: "POST", Path: "/plugins/codex-token-usage/invalid-auths/resolve", Description: "核销已处理的 Codex 认证失效记录。"},
+				{Method: "POST", Path: "/plugins/codex-token-usage/xai-states/resolve", Description: "核销已处理的 xAI 账号异常状态。"},
+				{Method: "POST", Path: "/plugins/codex-token-usage/auth-import/preview", Description: "预览待导入的 Codex 认证文件。"},
+				{Method: "POST", Path: "/plugins/codex-token-usage/auth-import/commit", Description: "转换并保存 Codex 认证文件。"},
+				{Method: "POST", Path: "/plugins/codex-token-usage/quota-activation/preview", Description: "预览符合一次性启动额度条件的账号。"},
+				{Method: "GET", Path: "/plugins/codex-token-usage/quota-activation/preview", Description: "读取一次性启动额度的预览进度。"},
+				{Method: "POST", Path: "/plugins/codex-token-usage/quota-activation/run", Description: "执行已确认的一次性额度启动。"},
+				{Method: "GET", Path: "/plugins/codex-token-usage/quota-activation/run", Description: "读取一次性启动额度的执行结果。"},
 			},
 			Resources: []resourceRoute{
 				{Path: "/dashboard", Menu: "账号用量", Description: "Codex 账号和服务商用量。"},
@@ -530,38 +532,38 @@ func handleMethod(method string, request []byte) ([]byte, error) {
 
 func pluginConfigFields() []configField {
 	return []configField{
-		{Name: "开启定时额度触发（不建议账号多的情况下开启）", Type: "boolean", Description: "是否开启 Codex 账号定时额度触发。探测结果会参与 401、402、403、429 状态管理；已处于异常不可用状态的账号会跳过后续探测，429 到 reset_at 后再恢复探测。默认关闭。"},
+		{Name: "开启定时额度触发（不建议账号多的情况下开启）", Type: "boolean", Description: "是否开启 Codex 账号定时额度触发。探测结果会参与 401、402、403、429 状态管理；已处于异常不可用状态的账号会跳过后续探测，429 等待上游额度刷新后恢复探测。默认关闭。"},
 		{Name: "触发间隔分钟", Type: "number", Description: "每轮触发间隔，单位分钟。默认 10。"},
-		{Name: "触发模式", Type: "enum", Description: "probe=真实极小模型请求，会消耗少量 token；旧 quota 配置会自动按 probe 执行。默认 probe。"},
+		{Name: "触发模式", Type: "enum", EnumValues: []string{"探测请求"}, Description: "定时触发使用最小模型请求，会消耗少量词元。"},
 		{Name: "最大并发账号数", Type: "number", Description: "每轮最大并发触发账号数。默认 1。"},
 		{Name: "单账号超时秒数", Type: "number", Description: "单个账号触发请求超时时间，单位秒。默认 20。"},
 		{Name: "单账号最小冷却分钟", Type: "number", Description: "同一账号两次触发的最小冷却时间，单位分钟。默认 10。"},
-		{Name: "同一个Session优先固定到同一个账号", Type: "boolean", Description: "是否让插件在接管 Codex/xAI 账号调度时保持同一 Session 的账号粘性；关闭或无法绑定时遵循 CPA routing.strategy。默认开启。"},
+		{Name: "同一会话优先使用同一账号", Type: "boolean", Description: "同一会话优先续用已分配的账号。未绑定时沿用网关的路由策略。默认开启。"},
 		{Name: "自动更新模型价格表", Type: "boolean", Description: "是否自动下载并更新模型价格缓存。默认开启。"},
 		{Name: "模型价格更新间隔小时", Type: "number", Description: "模型价格缓存自动检查间隔，单位小时。默认 6。"},
-		{Name: "模型价格表地址", Type: "string", Description: "模型价格 JSON 下载地址。默认使用 LiteLLM 官方价格表。"},
+		{Name: "模型价格表地址", Type: "string", Description: "模型价格表的下载地址。默认使用 LiteLLM 官方价格表。"},
 		{Name: "模型价格更新超时秒数", Type: "number", Description: "下载模型价格缓存的超时时间，单位秒。默认 20。"},
-		{Name: "用量保留天数", Type: "number", Description: "usage_events 保留天数，单位天。默认 90。"},
-		{Name: "额度触发记录保留天数", Type: "number", Description: "quota_trigger_runs 保留天数，单位天。默认 30。"},
-		{Name: "请求明细保留天数", Type: "number", Description: "请求明细保留天数，当前随 usage_events 保守保留。默认 30。"},
-		{Name: "开启后台预计算", Type: "boolean", Description: "是否后台预热常用 summary，减少页面首次等待。默认开启。"},
-		{Name: "预计算间隔秒数", Type: "number", Description: "后台 summary 预热间隔，单位秒。默认 30；低占用模式下只检查活跃脏窗口。"},
-		{Name: "summary_precompute_mode", Type: "enum", Description: "active_dirty=只刷新活跃且变脏窗口；legacy=按旧逻辑刷新全部默认窗口。默认 active_dirty。"},
-		{Name: "summary_cache_max_age_seconds", Type: "number", Description: "summary 缓存直接复用秒数；revision 变化时会先返回短期旧缓存并异步刷新。默认 30。"},
-		{Name: "summary_maintenance_interval_seconds", Type: "number", Description: "后台状态维护间隔，单位秒；无数据变化会跳过。默认 180。"},
-		{Name: "summary_precompute_active_window_ttl_seconds", Type: "number", Description: "窗口被访问后保留为活跃预计算窗口的时间。默认 120。"},
-		{Name: "开启账号保护调度（可能会影响缓存）", Type: "boolean", Description: "按套餐并发保护和 Token 软降级；接管账号选择时可能降低长会话缓存命中率。默认关闭。"},
-		{Name: "Free 并发上限", Type: "number", Description: "Free 账号最大同时在途请求数。默认 2。"},
+		{Name: "用量保留天数", Type: "number", Description: "用量记录保留天数。默认 90 天。"},
+		{Name: "额度触发记录保留天数", Type: "number", Description: "额度触发记录保留天数。默认 30 天。"},
+		{Name: "请求明细保留天数", Type: "number", Description: "请求明细随用量记录保留。默认 30 天。"},
+		{Name: "开启后台预计算", Type: "boolean", Description: "预先计算常用统计时段的汇总，缩短页面加载时间。默认开启。"},
+		{Name: "预计算间隔秒数", Type: "number", Description: "后台汇总更新间隔。默认 30 秒。"},
+		{Name: "后台预计算模式", Type: "enum", EnumValues: []string{"按需更新", "完整更新"}, Description: "按需更新只重算数据变化的活跃时段。完整更新会重算全部默认统计时段。默认按需更新。"},
+		{Name: "用量汇总缓存有效秒数", Type: "number", Description: "已生成的用量汇总可直接复用的时间。数据变化时，后台会重算。默认 30 秒。"},
+		{Name: "后台状态维护间隔秒数", Type: "number", Description: "后台状态维护间隔，单位秒；无数据变化会跳过。默认 180。"},
+		{Name: "活跃统计时段保留秒数", Type: "number", Description: "窗口被访问后保留为活跃预计算窗口的时间。默认 120。"},
+		{Name: "开启账号保护调度（可能会影响缓存）", Type: "boolean", Description: "按套餐限制并发，近期用量过高时降低账号的调度优先级。默认关闭。"},
+		{Name: "免费版并发上限", Type: "number", Description: "免费版账号最大同时在途请求数。默认 2。"},
 		{Name: "Plus 并发上限", Type: "number", Description: "Plus 或未知套餐账号最大同时在途请求数。默认 5。"},
-		{Name: "K12 并发上限", Type: "number", Description: "K12 账号最大同时在途请求数。默认 5。"},
-		{Name: "Team 并发上限", Type: "number", Description: "Team 账号最大同时在途请求数。默认 5。"},
+		{Name: "基础教育版并发上限", Type: "number", Description: "基础教育版账号最大同时在途请求数。默认 5。"},
+		{Name: "团队版并发上限", Type: "number", Description: "团队版账号最大同时在途请求数。默认 5。"},
 		{Name: "Pro 并发上限", Type: "number", Description: "Pro 账号最大同时在途请求数。默认 10。"},
-		{Name: "Free 5 分钟 Token 上限", Type: "number", Description: "超过后仅降到候选末尾。默认 2000000。"},
-		{Name: "Plus 5 分钟 Token 上限", Type: "number", Description: "超过后仅降到候选末尾。默认 8000000。"},
-		{Name: "K12 5 分钟 Token 上限", Type: "number", Description: "超过后仅降到候选末尾。默认 8000000。"},
-		{Name: "Team 5 分钟 Token 上限", Type: "number", Description: "超过后仅降到候选末尾。默认 8000000。"},
-		{Name: "Pro 5 分钟 Token 上限", Type: "number", Description: "超过后仅降到候选末尾。默认 12000000。"},
-		{Name: "账号保护 Token 窗口秒数", Type: "number", Description: "滑动 Token 统计窗口。默认 300 秒。"},
+		{Name: "免费版五分钟词元上限", Type: "number", Description: "超过后仅降到候选末尾。默认 2000000。"},
+		{Name: "Plus 五分钟词元上限", Type: "number", Description: "超过后仅降到候选末尾。默认 8000000。"},
+		{Name: "基础教育版五分钟词元上限", Type: "number", Description: "超过后仅降到候选末尾。默认 8000000。"},
+		{Name: "团队版五分钟词元上限", Type: "number", Description: "超过后仅降到候选末尾。默认 8000000。"},
+		{Name: "Pro 五分钟词元上限", Type: "number", Description: "超过后仅降到候选末尾。默认 12000000。"},
+		{Name: "账号保护用量周期秒数", Type: "number", Description: "用量保护按滚动周期统计词元。默认 300 秒。"},
 		{Name: "账号保护预约超时秒数", Type: "number", Description: "没有完成回调时自动释放并发名额。默认 900 秒。"},
 	}
 }
@@ -1139,37 +1141,37 @@ func parsePluginConfigYAML(raw []byte, cfg pluginConfig) pluginConfig {
 	if value, ok := configValue(values, "account_protection_enabled", "开启账号保护调度（可能会影响缓存）", "开启账号保护调度"); ok {
 		cfg.AccountProtectionEnabled = parseBoolString(value, cfg.AccountProtectionEnabled)
 	}
-	if value, ok := configValue(values, "account_protection_free_concurrency", "Free 并发上限"); ok {
+	if value, ok := configValue(values, "免费版并发上限", "account_protection_free_concurrency", "Free 并发上限"); ok {
 		cfg.AccountProtectionFreeConcurrency = parseInt(value, cfg.AccountProtectionFreeConcurrency, 1, 100)
 	}
 	if value, ok := configValue(values, "account_protection_plus_concurrency", "Plus 并发上限"); ok {
 		cfg.AccountProtectionPlusConcurrency = parseInt(value, cfg.AccountProtectionPlusConcurrency, 1, 100)
 	}
-	if value, ok := configValue(values, "account_protection_k12_concurrency", "K12 并发上限"); ok {
+	if value, ok := configValue(values, "基础教育版并发上限", "account_protection_k12_concurrency", "K12 并发上限"); ok {
 		cfg.AccountProtectionK12Concurrency = parseInt(value, cfg.AccountProtectionK12Concurrency, 1, 100)
 	}
-	if value, ok := configValue(values, "account_protection_team_concurrency", "Team 并发上限"); ok {
+	if value, ok := configValue(values, "团队版并发上限", "account_protection_team_concurrency", "Team 并发上限"); ok {
 		cfg.AccountProtectionTeamConcurrency = parseInt(value, cfg.AccountProtectionTeamConcurrency, 1, 100)
 	}
 	if value, ok := configValue(values, "account_protection_pro_concurrency", "Pro 并发上限"); ok {
 		cfg.AccountProtectionProConcurrency = parseInt(value, cfg.AccountProtectionProConcurrency, 1, 100)
 	}
-	if value, ok := configValue(values, "account_protection_free_token_limit", "Free 5 分钟 Token 上限"); ok {
+	if value, ok := configValue(values, "免费版五分钟词元上限", "account_protection_free_token_limit", "Free 5 分钟 Token 上限"); ok {
 		cfg.AccountProtectionFreeTokenLimit = int64(parseInt(value, int(cfg.AccountProtectionFreeTokenLimit), 1, 100_000_000))
 	}
-	if value, ok := configValue(values, "account_protection_plus_token_limit", "Plus 5 分钟 Token 上限"); ok {
+	if value, ok := configValue(values, "Plus 五分钟词元上限", "account_protection_plus_token_limit", "Plus 5 分钟 Token 上限"); ok {
 		cfg.AccountProtectionPlusTokenLimit = int64(parseInt(value, int(cfg.AccountProtectionPlusTokenLimit), 1, 100_000_000))
 	}
-	if value, ok := configValue(values, "account_protection_k12_token_limit", "K12 5 分钟 Token 上限"); ok {
+	if value, ok := configValue(values, "基础教育版五分钟词元上限", "account_protection_k12_token_limit", "K12 5 分钟 Token 上限"); ok {
 		cfg.AccountProtectionK12TokenLimit = int64(parseInt(value, int(cfg.AccountProtectionK12TokenLimit), 1, 100_000_000))
 	}
-	if value, ok := configValue(values, "account_protection_team_token_limit", "Team 5 分钟 Token 上限"); ok {
+	if value, ok := configValue(values, "团队版五分钟词元上限", "account_protection_team_token_limit", "Team 5 分钟 Token 上限"); ok {
 		cfg.AccountProtectionTeamTokenLimit = int64(parseInt(value, int(cfg.AccountProtectionTeamTokenLimit), 1, 100_000_000))
 	}
-	if value, ok := configValue(values, "account_protection_pro_token_limit", "Pro 5 分钟 Token 上限"); ok {
+	if value, ok := configValue(values, "Pro 五分钟词元上限", "account_protection_pro_token_limit", "Pro 5 分钟 Token 上限"); ok {
 		cfg.AccountProtectionProTokenLimit = int64(parseInt(value, int(cfg.AccountProtectionProTokenLimit), 1, 100_000_000))
 	}
-	if value, ok := configValue(values, "account_protection_token_window_seconds", "账号保护 Token 窗口秒数"); ok {
+	if value, ok := configValue(values, "账号保护用量周期秒数", "account_protection_token_window_seconds", "账号保护 Token 窗口秒数"); ok {
 		cfg.AccountProtectionTokenWindowSeconds = parseInt(value, cfg.AccountProtectionTokenWindowSeconds, 30, 3600)
 	}
 	if value, ok := configValue(values, "account_protection_reservation_ttl_seconds", "账号保护预约超时秒数"); ok {
@@ -1193,7 +1195,7 @@ func parsePluginConfigYAML(raw []byte, cfg pluginConfig) pluginConfig {
 	if value, ok := configValue(values, "quota_trigger_min_account_cooldown_minutes", "单账号最小冷却分钟"); ok {
 		cfg.QuotaTriggerMinAccountCooldownMinutes = parseInt(value, cfg.QuotaTriggerMinAccountCooldownMinutes, 1, 1440)
 	}
-	if value, ok := configValue(values, "scheduler_session_affinity_enabled", "session_affinity_enabled", "同一个Session优先固定到同一个账号"); ok {
+	if value, ok := configValue(values, "同一会话优先使用同一账号", "scheduler_session_affinity_enabled", "session_affinity_enabled", "同一个Session优先固定到同一个账号"); ok {
 		cfg.SchedulerSessionAffinityEnabled = parseBoolString(value, cfg.SchedulerSessionAffinityEnabled)
 	}
 	if value, ok := configValue(values, "model_price_auto_update_enabled", "自动更新模型价格表"); ok {
@@ -1223,16 +1225,16 @@ func parsePluginConfigYAML(raw []byte, cfg pluginConfig) pluginConfig {
 	if value, ok := configValue(values, "summary_precompute_interval_seconds", "预计算间隔秒数"); ok {
 		cfg.SummaryPrecomputeIntervalSeconds = parseInt(value, cfg.SummaryPrecomputeIntervalSeconds, 5, 3600)
 	}
-	if value, ok := configValue(values, "summary_precompute_mode"); ok {
+	if value, ok := configValue(values, "后台预计算模式", "summary_precompute_mode"); ok {
 		cfg.SummaryPrecomputeMode = value
 	}
-	if value, ok := configValue(values, "summary_cache_max_age_seconds"); ok {
+	if value, ok := configValue(values, "用量汇总缓存有效秒数", "summary_cache_max_age_seconds"); ok {
 		cfg.SummaryCacheMaxAgeSeconds = parseInt(value, cfg.SummaryCacheMaxAgeSeconds, 1, 3600)
 	}
-	if value, ok := configValue(values, "summary_maintenance_interval_seconds"); ok {
+	if value, ok := configValue(values, "后台状态维护间隔秒数", "summary_maintenance_interval_seconds"); ok {
 		cfg.SummaryMaintenanceIntervalSeconds = parseInt(value, cfg.SummaryMaintenanceIntervalSeconds, 10, 3600)
 	}
-	if value, ok := configValue(values, "summary_precompute_active_window_ttl_seconds"); ok {
+	if value, ok := configValue(values, "活跃统计时段保留秒数", "summary_precompute_active_window_ttl_seconds"); ok {
 		cfg.SummaryPrecomputeActiveWindowTTLSeconds = parseInt(value, cfg.SummaryPrecomputeActiveWindowTTLSeconds, 30, 86400)
 	}
 	return cfg
@@ -1275,9 +1277,9 @@ func normalizePluginConfig(cfg pluginConfig) pluginConfig {
 	cfg.SummaryPrecomputeActiveWindowTTLSeconds = clampInt(cfg.SummaryPrecomputeActiveWindowTTLSeconds, 30, 86400)
 	precomputeMode := strings.ToLower(strings.TrimSpace(cfg.SummaryPrecomputeMode))
 	switch precomputeMode {
-	case "", "active", "dirty", "active-dirty", "active_dirty":
+	case "", "active", "dirty", "active-dirty", "active_dirty", "按需更新":
 		precomputeMode = "active_dirty"
-	case "legacy", "all", "full":
+	case "legacy", "all", "full", "完整更新":
 		precomputeMode = "legacy"
 	default:
 		precomputeMode = "active_dirty"
@@ -1323,23 +1325,17 @@ func parseBoolString(value string, fallback bool) bool {
 
 func yamlScalars(raw string) map[string]string {
 	out := map[string]string{}
-	lines := strings.Split(raw, "\n")
-	for _, line := range lines {
-		line = strings.TrimSpace(line)
-		if line == "" || strings.HasPrefix(line, "#") || !strings.Contains(line, ":") {
-			continue
+	var document yaml.Node
+	if err := yaml.Unmarshal([]byte(raw), &document); err != nil || len(document.Content) != 1 ||
+		document.Content[0].Kind != yaml.MappingNode {
+		return out
+	}
+	nodes := document.Content[0].Content
+	for i := 0; i < len(nodes); i += 2 {
+		key, value := nodes[i], nodes[i+1]
+		if key.Kind == yaml.ScalarNode && key.Tag == "!!str" && value.Kind == yaml.ScalarNode && value.Tag != "!!null" {
+			out[key.Value] = value.Value
 		}
-		key, value, _ := strings.Cut(line, ":")
-		key = strings.TrimSpace(key)
-		if key == "" || strings.ContainsAny(key, " \t") {
-			continue
-		}
-		value = strings.TrimSpace(value)
-		if i := strings.Index(value, " #"); i >= 0 {
-			value = strings.TrimSpace(value[:i])
-		}
-		value = strings.Trim(value, `"'`)
-		out[key] = value
 	}
 	return out
 }

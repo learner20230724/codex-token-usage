@@ -306,7 +306,7 @@ func TestQuotaTriggerWarningLabelAndConfigCompatibility(t *testing.T) {
 }
 
 func TestSessionAffinityConfigLabelAndCompatibility(t *testing.T) {
-	const label = "同一个Session优先固定到同一个账号"
+	const label = "同一会话优先使用同一账号"
 	fields := pluginConfigFields()
 	index := -1
 	for i, field := range fields {
@@ -324,7 +324,7 @@ func TestSessionAffinityConfigLabelAndCompatibility(t *testing.T) {
 	if !defaultPluginConfig().SchedulerSessionAffinityEnabled {
 		t.Fatal("session affinity should remain enabled by default for compatibility")
 	}
-	for _, key := range []string{"scheduler_session_affinity_enabled", "session_affinity_enabled", label} {
+	for _, key := range []string{"scheduler_session_affinity_enabled", "session_affinity_enabled", "同一个Session优先固定到同一个账号", label} {
 		cfg := defaultPluginConfig()
 		cfg = parsePluginConfigYAML([]byte(key+": false\n"), cfg)
 		if cfg.SchedulerSessionAffinityEnabled {
@@ -337,17 +337,17 @@ func TestAccountProtectionWarningLabelIsLastConfigGroupAndKeepsCompatibility(t *
 	const warningName = "开启账号保护调度（可能会影响缓存）"
 	wantLastGroup := []string{
 		warningName,
-		"Free 并发上限",
+		"免费版并发上限",
 		"Plus 并发上限",
-		"K12 并发上限",
-		"Team 并发上限",
+		"基础教育版并发上限",
+		"团队版并发上限",
 		"Pro 并发上限",
-		"Free 5 分钟 Token 上限",
-		"Plus 5 分钟 Token 上限",
-		"K12 5 分钟 Token 上限",
-		"Team 5 分钟 Token 上限",
-		"Pro 5 分钟 Token 上限",
-		"账号保护 Token 窗口秒数",
+		"免费版五分钟词元上限",
+		"Plus 五分钟词元上限",
+		"基础教育版五分钟词元上限",
+		"团队版五分钟词元上限",
+		"Pro 五分钟词元上限",
+		"账号保护用量周期秒数",
 		"账号保护预约超时秒数",
 	}
 	fields := pluginConfigFields()
@@ -492,4 +492,22 @@ func TestInvalidAuthUsesEventTimeSoNewAuthFileClearsOld401(t *testing.T) {
 
 func TestMain(m *testing.M) {
 	os.Exit(m.Run())
+}
+
+func TestLocalizedConfigAliasesKeepLegacyValues(t *testing.T) {
+	cases := []struct {
+		source string
+		mode   string
+		limit  int64
+	}{
+		{"summary_precompute_mode: legacy\nFree 5 分钟 Token 上限: 51234\n", "legacy", 51234},
+		{"后台预计算模式: 完整更新\n免费版五分钟词元上限: 51234\n", "legacy", 51234},
+		{"summary_precompute_mode: legacy\n后台预计算模式: 按需更新\naccount_protection_free_token_limit: 42000\n免费版五分钟词元上限: 51234\n", "active_dirty", 51234},
+	}
+	for _, fixture := range cases {
+		cfg := normalizePluginConfig(parsePluginConfigYAML([]byte(fixture.source), defaultPluginConfig()))
+		if cfg.SummaryPrecomputeMode != fixture.mode || cfg.AccountProtectionFreeTokenLimit != fixture.limit {
+			t.Fatalf("configuration %q produced mode=%s, limit=%d", fixture.source, cfg.SummaryPrecomputeMode, cfg.AccountProtectionFreeTokenLimit)
+		}
+	}
 }

@@ -7,6 +7,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 	"time"
 )
@@ -177,5 +178,20 @@ func TestUsageFilesAndCSVProtection(t *testing.T) {
 		if info, err := os.Stat(name); err != nil || info.Mode().Perm() != mode {
 			t.Errorf("%s: want mode %o, got %v, %v", name, mode, info, err)
 		}
+	}
+}
+
+func TestLocalizedCSVKeepsRecordFieldsAndFormulaProtection(t *testing.T) {
+	headers := []string{"provider", "total_tokens", "failed", "error_summary"}
+	records := []map[string]string{{"provider": "=fixture()", "total_tokens": "7", "failed": "true", "error_summary": "http 429"}}
+	zh, err := recordsToCSV(headers, records, true)
+	if err != nil || !strings.Contains(string(zh), "服务商,总词元,是否失败,错误摘要") ||
+		!strings.Contains(string(zh), "'=fixture(),7,是,状态码 429") {
+		t.Fatalf("localized CSV = %q, %v", zh, err)
+	}
+	legacy, err := recordsToCSV(headers, records, false)
+	if err != nil || !strings.Contains(string(legacy), "provider,total_tokens,failed,error_summary") ||
+		!strings.Contains(string(legacy), "'=fixture(),7,true,http 429") {
+		t.Fatalf("legacy CSV = %q, %v", legacy, err)
 	}
 }

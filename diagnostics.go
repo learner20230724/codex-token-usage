@@ -560,6 +560,7 @@ func handleExport(ctx context.Context, window, kind, format string, limit int) m
 }
 
 func handleExportWithFilters(ctx context.Context, window, kind, format string, limit int, query map[string][]string) managementResponse {
+	localized := firstQuery(query, "locale", "") == "zh-CN"
 	if strings.EqualFold(strings.TrimSpace(kind), "logs") {
 		filters := logExportFilter{
 			Window:   window,
@@ -594,7 +595,7 @@ func handleExportWithFilters(ctx context.Context, window, kind, format string, l
 			body, _ := json.MarshalIndent(result.records, "", "  ")
 			return managementResponse{StatusCode: http.StatusOK, Headers: exportHeaders("application/json; charset=utf-8", name), Body: body}
 		}
-		body, err := recordsToCSV(result.headers, result.records)
+		body, err := recordsToCSV(result.headers, result.records, localized)
 		if err != nil {
 			return jsonResponse(http.StatusInternalServerError, map[string]any{"error": "export_failed", "message": err.Error()})
 		}
@@ -609,7 +610,7 @@ func handleExportWithFilters(ctx context.Context, window, kind, format string, l
 		body, _ := json.MarshalIndent(records, "", "  ")
 		return managementResponse{StatusCode: http.StatusOK, Headers: exportHeaders("application/json; charset=utf-8", kind+".json"), Body: body}
 	}
-	body, err := recordsToCSV(headers, records)
+	body, err := recordsToCSV(headers, records, localized)
 	if err != nil {
 		return jsonResponse(http.StatusInternalServerError, map[string]any{"error": "export_failed", "message": err.Error()})
 	}
@@ -954,17 +955,74 @@ func recentExportRows(rows []recentRow) []map[string]string {
 	return out
 }
 
-func recordsToCSV(headers []string, records []map[string]string) ([]byte, error) {
+var exportChineseColumns = map[string]string{
+	"time": "时间", "scope": "统计范围", "provider": "服务商", "account": "账号",
+	"api_key": "调用密钥", "auth_id": "认证编号", "auth_index": "认证索引", "source": "来源",
+	"model": "模型", "alias": "别名", "status_code": "状态码", "failed": "是否失败",
+	"input_tokens": "输入词元", "output_tokens": "输出词元", "cached_tokens": "缓存词元",
+	"cache_read_tokens": "缓存读取词元", "cache_creation_tokens": "缓存写入词元", "reasoning_tokens": "推理词元",
+	"total_tokens": "总词元", "cost_usd": "费用（美元）", "latency_ms": "耗时（毫秒）",
+	"ttft_ms": "首段响应耗时（毫秒）", "output_tokens_per_second": "每秒输出词元", "error_summary": "错误摘要",
+	"requests": "请求数", "success_rate": "成功率", "cache_rate": "缓存命中率",
+	"avg_latency_ms": "平均耗时（毫秒）", "rate_limited": "限流次数", "last_seen": "最近请求时间",
+	"primary_used_percent": "第一项额度已用比例", "primary_observed_at": "第一项额度采集时间", "primary_reset_at": "第一项额度刷新时间",
+	"secondary_used_percent": "第二项额度已用比例", "secondary_observed_at": "第二项额度采集时间", "secondary_reset_at": "第二项额度刷新时间",
+	"quota_total_estimate": "总额度估算", "quota_remaining_estimate": "剩余额度估算",
+	"invalid_auth": "认证失效", "external_use_suspected": "疑似站外用量",
+}
+
+func localizedExportCell(header, value string) string {
+	switch header {
+	case "failed", "invalid_auth", "external_use_suspected":
+		switch value {
+		case "true":
+			return "是"
+		case "false":
+			return "否"
+		}
+	case "scope":
+		switch value {
+		case "codex":
+			return "Codex 账号"
+		case "xai":
+			return "xAI 账号"
+		case "provider", "providers", "other":
+			return "服务商"
+		case "all":
+			return "全部"
+		}
+	case "error_summary":
+		if code, ok := strings.CutPrefix(value, "http "); ok {
+			return "状态码 " + code
+		}
+	}
+	return value
+}
+
+func recordsToCSV(headers []string, records []map[string]string, localized bool) ([]byte, error) {
 	var buf bytes.Buffer
 	buf.WriteString("\xEF\xBB\xBF")
 	writer := csv.NewWriter(&buf)
-	if err := writer.Write(headers); err != nil {
+	labels := headers
+	if localized {
+		labels = append([]string(nil), headers...)
+		for i, header := range headers {
+			if label := exportChineseColumns[header]; label != "" {
+				labels[i] = label
+			}
+		}
+	}
+	if err := writer.Write(labels); err != nil {
 		return nil, err
 	}
 	for _, record := range records {
 		row := make([]string, len(headers))
 		for i, header := range headers {
-			row[i] = safeCSVCell(header, record[header])
+			value := record[header]
+			if localized {
+				value = localizedExportCell(header, value)
+			}
+			row[i] = safeCSVCell(header, value)
 		}
 		if err := writer.Write(row); err != nil {
 			return nil, err

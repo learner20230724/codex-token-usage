@@ -56,7 +56,7 @@ func TestParseAuthImportCardContent(t *testing.T) {
 	if item.AuthJSON["id_token_synthetic"] != true {
 		t.Fatalf("synthetic id token marker missing: %+v", item.AuthJSON)
 	}
-	if len(item.Warnings) == 0 || !strings.Contains(item.Warnings[0], "Refresh Token") {
+	if len(item.Warnings) == 0 || !strings.Contains(item.Warnings[0], "刷新凭据") {
 		t.Fatalf("warnings=%+v", item.Warnings)
 	}
 }
