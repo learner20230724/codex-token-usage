@@ -87,9 +87,9 @@ const (
 )
 
 var (
-	pluginVersion    = "0.1.45"
+	pluginVersion    = "0.1.46-team.1"
 	pluginAuthor     = "Codex Token Usage Contributors"
-	pluginRepository = "https://github.com/zhumengling/codex-token-usage"
+	pluginRepository = "https://github.com/learner20230724/codex-token-usage"
 )
 
 var globalStore = &store{}
@@ -463,6 +463,7 @@ func handleMethod(method string, request []byte) ([]byte, error) {
 		return okJSON(managementRegistrationResponse{
 			Routes: []managementRoute{
 				{Method: "GET", Path: "/plugins/codex-token-usage/summary", Description: "Token usage summary JSON."},
+				{Method: "GET", Path: "/plugins/" + pluginID + "/team-usage", Description: "Read-only team usage and shared quota report."},
 				{Method: "GET", Path: "/plugins/codex-token-usage/provider-report", Description: "Provider usage, cost, and shared budget report."},
 				{Method: "GET", Path: "/plugins/codex-token-usage/export", Description: "Token usage CSV/JSON export."},
 				{Method: "POST", Path: "/plugins/codex-token-usage/autobans/release", Description: "Manually release active Codex 429 auto-bans."},
@@ -477,6 +478,7 @@ func handleMethod(method string, request []byte) ([]byte, error) {
 			},
 			Resources: []resourceRoute{
 				{Path: "/dashboard", Menu: "Token Usage", Description: "Account token usage dashboard."},
+				{Path: "/team-usage", Menu: "组内用量", Description: "成员调用用量和共享 Codex 额度。"},
 			},
 		})
 	case "management.handle":
@@ -562,6 +564,16 @@ func pluginConfigFields() []configField {
 }
 
 func handleManagement(req managementRequest) managementResponse {
+	if req.Path == teamUsageAPI {
+		return handleTeamUsage(req)
+	}
+	if req.Path == teamUsageResource {
+		return managementResponse{
+			StatusCode: http.StatusOK,
+			Headers:    map[string][]string{"content-type": {"text/html; charset=utf-8"}, "cache-control": {"no-store"}},
+			Body:       []byte(teamUsageHTML),
+		}
+	}
 	if req.Path == "/v0/management/plugins/"+pluginID+"/provider-report" {
 		return handleProviderReport(req)
 	}

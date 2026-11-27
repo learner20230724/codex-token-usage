@@ -36,7 +36,7 @@ jobs:
       GOOS: ${{ matrix.goos }}
       GOARCH: ${{ matrix.goarch }}
       CGO_ENABLED: "1"
-      PLUGIN_REPOSITORY: https://github.com/zhumengling/codex-token-usage
+      PLUGIN_REPOSITORY: ${{ github.server_url }}/${{ github.repository }}
     steps:
       - uses: actions/checkout@v4
 
@@ -92,6 +92,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           generate_release_notes: false
+          prerelease: ${{ contains(github.ref_name, '-team.') }}
           fail_on_unmatched_files: true
           files: |
             *.zip

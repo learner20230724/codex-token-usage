@@ -196,6 +196,22 @@ plugins:
 	waitFor("plug-in runtime, custom config and both endpoint rows", func() bool {
 		return loadSummary() && summary.Version == pluginVersion && len(summary.Quotas) == 2
 	})
+
+	if body, status, err := request(http.MethodGet, teamUsageResource, "", ""); err != nil ||
+		status != http.StatusOK || !strings.Contains(string(body), "成员用量占比") {
+		t.Fatalf("team page: HTTP %d, %v", status, err)
+	}
+	if _, status, err := request(http.MethodGet, teamUsageAPI, accessSecret, ""); err != nil || status != http.StatusUnauthorized {
+		t.Fatalf("team report with client key: HTTP %d, %v", status, err)
+	}
+	if body, status, err := request(http.MethodGet, teamUsageAPI, managementSecret, ""); err != nil ||
+		status != http.StatusOK || !strings.Contains(string(body), `"members":[]`) {
+		t.Fatalf("empty authenticated team report: HTTP %d, %v: %s", status, err, body)
+	}
+	if body, status, err := request(http.MethodGet, "/v8/management/plugins", managementSecret, ""); err != nil ||
+		status != http.StatusOK || !strings.Contains(string(body), "组内用量") || !strings.Contains(string(body), "Token Usage") {
+		t.Fatalf("registered plugin menus: HTTP %d, %v: %s", status, err, body)
+	}
 	if _, code, err := request(http.MethodGet, summaryPath, "", ""); err != nil || code != http.StatusUnauthorized {
 		t.Fatalf("management authorization: status=%d, err=%v", code, err)
 	}

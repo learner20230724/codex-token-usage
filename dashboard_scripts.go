@@ -38,8 +38,6 @@ const logExportStatusEl=document.getElementById('log-export-status-text');
 const quotaActivationModal=document.getElementById('quota-activation-modal');
 const quotaActivationStatusEl=document.getElementById('quota-activation-status');
 const quotaActivationResultsEl=document.getElementById('quota-activation-results');
-const cpaStoragePrefix='enc::v1::';
-const cpaSecureStorageSalt='cli-proxy-api-webui::secure-storage';
 let lastData=null;
 let activeProviderReport=null;
 let providerBudgetSaving=false;
@@ -379,11 +377,6 @@ async function downloadLogExport(){
   setLogExportStatus('导出完成。','ok');
 }
 function languageStorageKey(){return 'cpa_token_usage_language'}
-function safeLocalStorage(){try{return window.localStorage}catch(e){return null}}
-function safeSessionStorage(){try{return window.sessionStorage}catch(e){return null}}
-function safeStorageGet(storage,key){try{return storage?storage.getItem(key):null}catch(e){return null}}
-function safeStorageSet(storage,key,value){try{if(storage)storage.setItem(key,value)}catch(e){}}
-function safeStorageRemove(storage,key){try{if(storage)storage.removeItem(key)}catch(e){}}
 function languageMode(){
   const mode=safeStorageGet(safeLocalStorage(),languageStorageKey())||safeStorageGet(safeSessionStorage(),languageStorageKey())||(languageEl&&languageEl.value)||'zh';
   return mode==='en'?'en':'zh';
@@ -507,10 +500,6 @@ function batchProxyKey(){
   if(key){keyEl.value=key;safeStorageSet(safeSessionStorage(),'cpa_token_usage_key',key)}
   return key;
 }
-function showFallbackKeyInput(){
-  keyEl.classList.add('on');
-  keyEl.focus();
-}
 function missingBatchProxyKey(){
   showFallbackKeyInput();
   setBatchProxyStatus('请在页面顶部填写 CPA 管理密钥后重试。','warn');
@@ -518,81 +507,6 @@ function missingBatchProxyKey(){
 function missingInvalidAuthKey(){
   showFallbackKeyInput();
   setInvalidAuthStatus('请在页面顶部填写 CPA 管理密钥后重试。','warn');
-}
-function managementKey(){
-  const typed=firstText(keyEl.value);
-  const rejected=recentRejectedManagementKey();
-  let key=typed;
-  if(!key){
-    for(const candidate of [cpaStoredManagementKey(),safeStorageGet(safeSessionStorage(),'cpa_token_usage_key')]){
-      const value=firstText(candidate);
-      if(value&&value!==rejected){key=value;break}
-    }
-  }
-  if(key){
-    keyEl.value=key;
-    safeStorageSet(safeSessionStorage(),'cpa_token_usage_key',key);
-    safeStorageRemove(safeSessionStorage(),'cpa_token_usage_rejected_key');
-    safeStorageRemove(safeSessionStorage(),'cpa_token_usage_rejected_at');
-    keyEl.classList.remove('on');
-  }
-  return key;
-}
-function recentRejectedManagementKey(){
-  const storage=safeSessionStorage();
-  const key=safeStorageGet(storage,'cpa_token_usage_rejected_key')||'';
-  if(!key)return '';
-  const ts=Number(safeStorageGet(storage,'cpa_token_usage_rejected_at')||0);
-  if(!ts||Date.now()-ts>5*60*1000){
-    safeStorageRemove(storage,'cpa_token_usage_rejected_key');
-    safeStorageRemove(storage,'cpa_token_usage_rejected_at');
-    return '';
-  }
-  return key;
-}
-function rejectManagementKey(key){
-  if(key)safeStorageSet(safeSessionStorage(),'cpa_token_usage_rejected_key',key);
-  if(key)safeStorageSet(safeSessionStorage(),'cpa_token_usage_rejected_at',String(Date.now()));
-  safeStorageRemove(safeSessionStorage(),'cpa_token_usage_key');
-  keyEl.value='';
-  showFallbackKeyInput();
-}
-function cpaStoredManagementKey(){
-  return firstText(
-    readCPAStorageValue(safeSessionStorage(),'managementKey'),
-    readCPAStorageValue(safeLocalStorage(),'managementKey'),
-    readCPAAuthStoreKey(safeSessionStorage()),
-    readCPAAuthStoreKey(safeLocalStorage())
-  );
-}
-function readCPAAuthStoreKey(storage){
-  const auth=readCPAStorageValue(storage,'cli-proxy-auth');
-  if(!auth||typeof auth!=='object')return '';
-  return firstText(auth.state&&auth.state.managementKey,auth.managementKey);
-}
-function readCPAStorageValue(storage,name){
-  if(!storage)return null;
-  const raw=readStorageText(storage,name);
-  if(!raw)return null;
-  const decoded=decodeCPAStorage(raw);
-  return parseStoredValue(decoded||raw);
-}
-function readStorageText(storage,name){
-  try{return String(storage.getItem(name)||'').trim()}catch(e){return ''}
-}
-function parseStoredValue(value){
-  if(!value)return null;
-  try{return JSON.parse(value)}catch(e){return value}
-}
-function decodeCPAStorage(value){
-  if(!value||!value.startsWith(cpaStoragePrefix))return value;
-  try{
-    const data=Uint8Array.from(atob(value.slice(cpaStoragePrefix.length)),c=>c.charCodeAt(0));
-    const key=new TextEncoder().encode(cpaSecureStorageSalt+'|'+window.location.host+'|'+navigator.userAgent);
-    const out=new Uint8Array(data.length);
-    for(let i=0;i<data.length;i++)out[i]=data[i]^key[i%key.length];
-    return new TextDecoder().decode(out);
-  }catch(e){return ''}
 }
 function setBatchProxyStatus(text,tone){
   batchProxyStatusEl.textContent=tr(text);
@@ -3088,7 +3002,6 @@ function triggerBadge(r){
   const detail=(r.quota_trigger_mode||'probe')+' · '+(r.quota_trigger_last_at||'-')+(r.quota_trigger_http_status?' · HTTP '+r.quota_trigger_http_status:'')+(r.quota_trigger_error?' · '+r.quota_trigger_error:'');
   return '<span class="pill '+tone+'" title="'+esc(detail)+'">'+text+'</span>';
 }
-function firstText(){for(const v of arguments){if(v!==undefined&&v!==null&&String(v).trim())return String(v)}return ''}
 function metricStack(value,sub){return '<span class="metric-stack"><b>'+value+'</b><span>'+esc(sub)+'</span></span>'}
 function tonePercent(value,tone){return '<span class="'+tone+'">'+pct(value)+'</span>'}
 function accountSuccessCell(r){if((r.requests||0)===0)return '<span class="muted">-</span>'; const sr=successRate(r); return tonePercent(sr,sr>=95?'ok':sr>=80?'warn':'danger')}

@@ -1,0 +1,415 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>组内用量</title>
+<style>
+:root {
+  color-scheme: light;
+  --bg: #f4f5f8;
+  --surface: #fff;
+  --text: #191b2b;
+  --muted: #585f75;
+  --line: #e3e5ed;
+  --track: #edeff6;
+  --accent: #4c3ad1;
+  --focus: #644eee;
+  --tint: #f3f0ff;
+  font-family: "DM Sans", system-ui, "Microsoft YaHei", sans-serif;
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #12121a;
+  --surface: #1b1c27;
+  --text: #f0eff8;
+  --muted: #adb0c6;
+  --line: #343648;
+  --track: #303144;
+  --accent: #bcb0ff;
+  --focus: #b19dff;
+  --tint: #292242;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme]) {
+    color-scheme: dark;
+    --bg: #12121a; --surface: #1b1c27; --text: #f0eff8; --muted: #adb0c6;
+    --line: #343648; --track: #303144; --accent: #bcb0ff; --focus: #b19dff; --tint: #292242;
+  }
+}
+*, *::before, *::after { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); }
+main { width: min(100% - 36px, 1160px); margin: auto; padding: 30px 0 42px; }
+h1, h2, p { margin: 0; }
+h1 { font-size: clamp(1.65rem, 4vw, 2.2rem); letter-spacing: -.045em; }
+h2 { font-size: 1.02rem; }
+button, select, input { font: inherit; }
+button, select {
+  min-height: 40px; border: 1px solid var(--line); border-radius: 9px;
+  color: var(--text); background: var(--surface); padding: 0 12px;
+}
+button { cursor: pointer; }
+button:disabled { cursor: wait; opacity: .65; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.top, .controls, .section-head, .guide, .quota-line, .member-stat {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px;
+}
+.top { margin-bottom: 15px; flex-wrap: wrap; }
+:root[data-embedded] .top { padding-inline-end: 180px; }
+.controls { justify-content: flex-start; }
+.refresh { color: var(--accent); font-weight: 750; }
+#status { color: var(--muted); font-size: .82rem; }
+#status:not(:empty) { margin-bottom: 13px; }
+.fallback-key { display: none; width: min(100%, 280px); padding: 10px 12px; border-radius: 9px; margin-bottom: 14px; border: 1px solid var(--line); }
+.fallback-key.on { display: block; }
+.overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, .40fr); gap: 14px; }
+.card { min-width: 0; padding: 19px; background: var(--surface); border: 1px solid var(--line); border-radius: 17px; }
+.section-head { align-items: baseline; }
+.sub, .quota-note, .center-label, .key-mask, .empty { color: var(--muted); font-size: .82rem; }
+.distribution {
+  display: grid; grid-template-columns: minmax(160px, .7fr) minmax(0, 1fr);
+  align-items: center; gap: clamp(14px, 3vw, 32px); min-height: 285px;
+}
+.ring {
+  --segments: var(--track);
+  width: min(100%, 230px); aspect-ratio: 1; position: relative; isolation: isolate;
+  display: grid; place-items: center; justify-self: center; border-radius: 50%;
+  background: var(--segments); font-variant-numeric: tabular-nums;
+}
+.ring::before {
+  content: ""; position: absolute; z-index: -1; inset: 13%; border-radius: 50%;
+  background: var(--surface); box-shadow: 0 0 13px #17102b20;
+}
+.ring-center { width: 72%; display: grid; gap: 4px; text-align: center; }
+.center-value { font-size: clamp(1.2rem, 3.4vw, 1.9rem); font-weight: 800; text-overflow: ellipsis; overflow: hidden; }
+.center-label { overflow-wrap: anywhere; }
+.member-list { display: grid; gap: 4px; max-height: 295px; overflow: auto; padding: 3px; }
+.member {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 5px 9px;
+  align-items: center; text-align: start; padding: 7px 9px; min-width: 0;
+}
+.member:hover, .member[aria-pressed="true"] { background: var(--tint); border-color: var(--focus); }
+.member-name { display: flex; align-items: baseline; gap: 8px; font-size: .86rem; font-weight: 680; overflow-wrap: anywhere; }
+.member-name i { flex: none; width: 9px; height: 9px; border-radius: 50%; background: var(--member); }
+.member-stat { gap: 7px; white-space: nowrap; font-size: .76rem; font-variant-numeric: tabular-nums; }
+.member-stat small { color: var(--muted); font-size: inherit; }
+.guide { background: var(--tint); padding: 7px 8px 7px 11px; border-radius: 10px; font-size: .82rem; margin-top: 10px; }
+.guide button { min-height: 32px; flex: none; }
+.member-list.guiding .member:first-child { outline: 2px solid var(--focus); outline-offset: -2px; }
+.quota-list { margin-top: 13px; display: grid; gap: 10px; }
+.quota-item { border-radius: 12px; background: var(--bg); padding: 12px; }
+.quota-line strong { color: var(--accent); font-size: 1.16rem; white-space: nowrap; }
+.quota-item meter { display: block; width: 100%; height: 10px; margin: 8px 0; }
+.quota-item meter::-webkit-meter-optimum-value { background: var(--accent); }
+.quota-note { line-height: 1.55; padding-top: 3px; }
+.keys-card { margin-top: 14px; }
+#key-selection { flex: 1; text-align: right; }
+#show-all { min-height: 32px; flex: none; }
+.table-wrap { overflow-x: auto; margin-top: 11px; }
+table { width: 100%; border-collapse: collapse; text-align: left; font-size: .86rem; font-variant-numeric: tabular-nums; }
+caption { text-align: left; }
+th, td { padding: 10px 9px; border-bottom: 1px solid var(--line); }
+th { font-size: .78rem; color: var(--muted); white-space: nowrap; }
+td { overflow-wrap: anywhere; }
+td:first-child, td:nth-child(2) { min-width: 95px; }
+td:nth-child(n+3), th:nth-child(n+3) { text-align: right; white-space: nowrap; }
+tbody tr:last-child td { border-bottom: 0; }
+.key-mask { display: block; white-space: nowrap; }
+.empty { padding: 15px 0 2px; line-height: 1.5; }
+@media (max-width: 810px) {
+  .overview { grid-template-columns: 1fr; }
+  .quota-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+}
+@media (max-width: 535px) {
+  main { width: calc(100% - 24px); padding-top: 18px; }
+  .card { padding: 14px; }
+  .distribution { grid-template-columns: 1fr; gap: 12px; min-height: 0; padding-top: 16px; }
+  .ring { width: min(58vw, 190px); }
+  .center-value { font-size: 1.45rem; }
+  .top, .section-head { gap: 8px; }
+  :root[data-embedded] .top { padding-inline-end: 0; flex-direction: column; align-items: flex-start; gap: 16px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="top">
+    <h1>组内用量</h1>
+    <div class="controls">
+      <select id="window" aria-label="统计时段">
+        <option value="24h">最近 24 小时</option>
+        <option value="7d" selected>最近 7 天</option>
+        <option value="30d">最近 30 天</option>
+        <option value="all">全部记录</option>
+      </select>
+      <button id="refresh" class="refresh" type="button">更新统计</button>
+    </div>
+  </header>
+  <p id="status" role="status" aria-live="polite"></p>
+  <input id="key" class="fallback-key" type="password" autocomplete="current-password" aria-label="管理密钥" placeholder="管理密钥">
+  <div id="report" hidden>
+    <div class="overview">
+      <section class="card" aria-labelledby="member-heading">
+        <div class="section-head">
+          <h2 id="member-heading">成员用量占比</h2>
+          <p class="sub" id="request-count"></p>
+        </div>
+        <div class="guide" id="guide" hidden>
+          <p>点选成员，查看对应密钥的用量。</p>
+          <button type="button" id="skip-guide">跳过引导</button>
+        </div>
+        <div class="distribution">
+          <div class="ring" id="ring">
+            <p class="ring-center"><strong class="center-value" id="ring-value"></strong><span class="center-label" id="ring-label"></span></p>
+          </div>
+          <div id="members" class="member-list" aria-label="按成员查看密钥"></div>
+        </div>
+      </section>
+      <section class="card" aria-labelledby="quota-heading">
+        <h2 id="quota-heading">Codex 共享额度</h2>
+        <div class="quota-list" id="quota"></div>
+      </section>
+    </div>
+    <section class="card keys-card" aria-labelledby="keys-heading">
+      <div class="section-head">
+        <h2 id="keys-heading">密钥用量</h2>
+        <p class="sub" id="key-selection"></p>
+        <button id="show-all" type="button" hidden>显示全组</button>
+      </div>
+      <p id="keys-empty" class="empty" hidden>这个统计时段暂无调用记录。</p>
+      <div class="table-wrap" id="table-wrap" tabindex="0" role="region" aria-label="密钥用量明细">
+        <table>
+          <thead><tr><th scope="col">成员</th><th scope="col">密钥</th><th scope="col">请求</th><th scope="col">失败</th><th scope="col">输入 Token</th><th scope="col">输出 Token</th><th scope="col">总 Token</th></tr></thead>
+          <tbody id="keys"></tbody>
+        </table>
+      </div>
+    </section>
+  </div>
+</main>
+<script>
+__DASHBOARD_AUTH__
+const keyEl = document.getElementById('key');
+const statusEl = document.getElementById('status');
+const refresh = document.getElementById('refresh');
+const windowEl = document.getElementById('window');
+const reportEl = document.getElementById('report');
+const memberList = document.getElementById('members');
+const palette = ['#7359f7','#23c6ab','#ffa061','#ea69bb','#3eb2f0','#e4ba49','#a483ff','#55c372'];
+const number = new Intl.NumberFormat('zh-CN');
+const compact = new Intl.NumberFormat('zh-CN', {notation: 'compact', maximumFractionDigits: 1});
+const dateTime = new Intl.DateTimeFormat('zh-CN', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+const guideKey = 'cpa_team_usage_guide_seen';
+let report, selected = null, requestController;
+let rejectedKey = '';
+let guideSeen = Boolean(safeStorageGet(safeLocalStorage(), guideKey));
+
+function node(tag, value, className) {
+  const element = document.createElement(tag);
+  if (value !== undefined) element.textContent = value;
+  if (className) element.className = className;
+  return element;
+}
+function memberName(member) { return member || '未归属'; }
+function percent(value) {
+  if (value > 0 && value < .1) return '<0.1%';
+  return number.format(Math.round(value * 10) / 10) + '%';
+}
+function formatDate(seconds) { return dateTime.format(new Date(seconds * 1000)); }
+function finishGuide() {
+  guideSeen = true;
+  safeStorageSet(safeLocalStorage(), guideKey, '1');
+  document.getElementById('guide').hidden = true;
+  memberList.classList.remove('guiding');
+}
+function selectMember(member) {
+  selected = selected === member ? null : member;
+  finishGuide();
+  updateSelection();
+  renderRing();
+  renderKeys();
+}
+function updateSelection() {
+  for (const button of memberList.querySelectorAll('button')) {
+    button.setAttribute('aria-pressed', String(selected === report.members[Number(button.dataset.index)].member));
+  }
+}
+function renderRing() {
+  const total = report.totals.total_tokens;
+  const active = report.members.find(member => member.member === selected);
+  let offset = 0;
+  const segments = [];
+  report.members.forEach((member, index) => {
+    if (!total || member.total_tokens <= 0) return;
+    const start = offset;
+    offset += member.total_tokens * 100 / total;
+    const color = active && active !== member ? 'var(--track)' : palette[index % palette.length];
+    segments.push(color + ' ' + start + '% ' + Math.min(100, offset) + '%');
+  });
+  const ring = document.getElementById('ring');
+  if (segments.length) ring.style.setProperty('--segments', 'conic-gradient(' + segments.join(',') + ')');
+  else ring.style.removeProperty('--segments');
+  const count = active ? active.total_tokens : total;
+  const ringValue = document.getElementById('ring-value');
+  ringValue.textContent = compact.format(count);
+  ringValue.title = number.format(count) + ' Token';
+  document.getElementById('ring-label').textContent = active ? memberName(active.member) + ' · ' + (total ? percent(count * 100 / total) : '0%') : '全组 Token';
+}
+function renderMembers() {
+  memberList.replaceChildren();
+  const total = report.totals.total_tokens;
+  if (!report.members.length) memberList.append(node('p', '这个统计时段暂无成员用量。', 'empty'));
+  report.members.forEach((member, index) => {
+    const button = node('button', undefined, 'member');
+    button.type = 'button';
+    button.dataset.index = index;
+    button.style.setProperty('--member', palette[index % palette.length]);
+    const name = node('span', undefined, 'member-name');
+    const dot = node('i');
+    dot.setAttribute('aria-hidden', 'true');
+    name.append(dot, node('span', memberName(member.member)));
+    const metrics = node('span', undefined, 'member-stat');
+    metrics.append(node('small', number.format(member.total_tokens)), node('strong', total ? percent(member.total_tokens * 100 / total) : '0%'));
+    button.append(name, metrics);
+    button.addEventListener('click', () => selectMember(member.member));
+    memberList.append(button);
+  });
+  const guide = report.members.length > 0 && !guideSeen;
+  document.getElementById('guide').hidden = !guide;
+  memberList.classList.toggle('guiding', guide);
+  updateSelection();
+}
+function quotaLabel(quota) {
+  const seconds = quota.duration_seconds;
+  if (!seconds) return quota.kind === 'primary' ? '额度窗口 1' : '额度窗口 2';
+  if (seconds % 86400 === 0) return (seconds / 86400) + ' 天窗口';
+  if (seconds % 3600 === 0) return (seconds / 3600) + ' 小时窗口';
+  if (seconds % 60 === 0) return (seconds / 60) + ' 分钟窗口';
+  return seconds + ' 秒窗口';
+}
+function renderQuota() {
+  const list = document.getElementById('quota');
+  list.replaceChildren();
+  if (!report.quota.length) {
+    const message = report.quota_state === 'multiple_accounts' ? '检测到多个 Codex 账号，无法显示单个共享额度。' : '暂无有效额度记录。';
+    list.append(node('p', message, 'quota-note'));
+    return;
+  }
+  for (const quota of report.quota) {
+    const label = quotaLabel(quota);
+    const card = node('div', undefined, 'quota-item');
+    const line = node('div', undefined, 'quota-line');
+    line.append(node('span', label), node('strong', quota.remaining_percent == null ? '剩余未知' : '剩余 ' + percent(quota.remaining_percent)));
+    card.append(line);
+    if (quota.remaining_percent != null) {
+      const meter = node('meter');
+      meter.max = 100;
+      meter.value = quota.remaining_percent;
+      meter.setAttribute('aria-label', label + '剩余额度');
+      card.append(meter);
+    }
+    card.append(node('p', '下次刷新 ' + (quota.reset_at ? formatDate(quota.reset_at) : '暂无记录'), 'quota-note'));
+    card.append(node('p', '采集于 ' + formatDate(quota.observed_at), 'quota-note'));
+    list.append(card);
+  }
+}
+function renderKeys() {
+  const keys = selected === null ? report.keys : report.keys.filter(key => key.member === selected);
+  const tbody = document.getElementById('keys');
+  tbody.replaceChildren();
+  for (const key of keys) {
+    const row = node('tr');
+    const identity = node('td', key.label || undefined);
+    identity.append(node('span', key.key || '无密钥记录', 'key-mask'));
+    row.append(node('td', memberName(key.member)), identity);
+    for (const field of ['requests', 'failed', 'input_tokens', 'output_tokens', 'total_tokens']) {
+      row.append(node('td', number.format(key[field])));
+    }
+    tbody.append(row);
+  }
+  document.getElementById('table-wrap').hidden = keys.length === 0;
+  document.getElementById('keys-empty').hidden = keys.length > 0;
+  document.getElementById('key-selection').textContent = selected === null ? '全组' : memberName(selected);
+  document.getElementById('show-all').hidden = selected === null;
+}
+async function loadReport() {
+  requestController?.abort();
+  const controller = new AbortController();
+  requestController = controller;
+  const storedKey = cpaStoredManagementKey();
+  const key = keyEl.value.trim() || (storedKey !== rejectedKey ? storedKey : '');
+  if (!key) {
+    refresh.disabled = false;
+    reportEl.hidden = true;
+    statusEl.textContent = '请输入管理密钥以查看组内用量。';
+    showFallbackKeyInput();
+    return;
+  }
+  keyEl.classList.remove('on');
+  refresh.disabled = true;
+  statusEl.textContent = '正在读取统计…';
+  if (report?.window !== windowEl.value) reportEl.hidden = true;
+  try {
+    const res = await fetch('__TEAM_USAGE_API__?window=' + encodeURIComponent(windowEl.value), {
+      headers: {Authorization: 'Bearer ' + key, Accept: 'application/json'},
+      signal: controller.signal
+    });
+    if (controller !== requestController) return;
+    if (res.status === 401 || res.status === 403) {
+      rejectedKey = key;
+      keyEl.value = '';
+      reportEl.hidden = true;
+      statusEl.textContent = '管理密钥无效，请重新输入。';
+      showFallbackKeyInput();
+      return;
+    }
+    if (!res.ok) {
+      const error = await res.json().catch(() => ({}));
+      throw new Error(error.error === 'invalid_team_members' ? '成员对应配置无效，请检查服务端的 team-members.json。' : '统计读取失败，请稍后重试。');
+    }
+    const next = await res.json();
+    if (controller !== requestController) return;
+    report = next;
+    if (!report.members.some(member => member.member === selected)) selected = null;
+    document.getElementById('request-count').textContent = number.format(report.totals.requests) + ' 次请求';
+    renderMembers();
+    renderRing();
+    renderQuota();
+    renderKeys();
+    reportEl.hidden = false;
+    statusEl.textContent = '统计于 ' + formatDate(report.generated_at);
+  } catch (error) {
+    if (error.name !== 'AbortError' && controller === requestController) statusEl.textContent = error.message;
+  } finally {
+    if (controller === requestController) refresh.disabled = false;
+  }
+}
+function syncTheme() {
+  const theme = window.parent.document.documentElement.dataset.theme;
+  if (theme === 'dark' || theme === 'light') document.documentElement.dataset.theme = theme;
+  else delete document.documentElement.dataset.theme;
+}
+if (window.parent !== window) {
+  document.documentElement.dataset.embedded = '';
+  try {
+    syncTheme();
+    new MutationObserver(syncTheme).observe(window.parent.document.documentElement, {attributes: true, attributeFilter: ['data-theme']});
+  } catch {}
+}
+document.getElementById('skip-guide').onclick = finishGuide;
+document.getElementById('show-all').onclick = () => {
+  selectMember(selected);
+  memberList.querySelector('button')?.focus();
+};
+refresh.onclick = loadReport;
+windowEl.onchange = loadReport;
+window.addEventListener('storage', event => {
+  if (event.key !== 'cli-proxy-auth') return;
+  keyEl.value = '';
+  loadReport();
+});
+keyEl.onkeydown = event => { if (event.key === 'Enter') loadReport(); };
+loadReport();
+</script>
+</body>
+</html>

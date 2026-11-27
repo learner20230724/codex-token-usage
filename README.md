@@ -2,7 +2,31 @@
 
 CPA Token Usage is a CLIProxyAPI plugin for Codex account operation dashboards and AI provider usage analytics.
 
-Current version: `0.1.44`
+Current version: `0.1.46-team.1`
+
+## 组内用量
+
+安装插件后，在 CLIProxyAPI 管理端的侧栏「插件」区展开「CPA Token Usage」，再打开「组内用量」。已有的「Token Usage」入口仍可使用。拥有管理端访问权限的人都可以看全组用量。点击成员可以筛选密钥明细。管理端没有保存登录状态时，页面会提示输入管理密钥。
+
+圆环图按所选时段内、经 Codex 账号池处理的请求记录分配用量占比。成员用量来自客户端调用密钥。同一成员可以对应多把密钥，未配置的密钥归入「未归属」。模型用量和共享账号额度分别显示。额度读取已记录的上游快照，包含仍有效的剩余比例、下次刷新时间和采集时间。存在多个活跃账号时，页面会提示存在多个账号。
+
+### 配置成员对应关系
+
+在插件数据目录创建 `team-members.json`。默认路径为 `~/.cli-proxy-api/plugins/codex-token-usage/team-members.json`。设置 `CPA_TOKEN_USAGE_DIR` 时用该目录。文件由 CLIProxyAPI 的运行用户读取，Linux 和 macOS 上建议权限为 `0600`。以下内容使用虚构密钥和名称。
+
+```json
+{
+  "fixture-client-key-01": {"member": "成员甲", "label": "电脑"},
+  "fixture-client-key-02": {"member": "成员甲", "label": "笔记本"},
+  "fixture-client-key-03": {"member": "成员乙"}
+}
+```
+
+用完整的**客户端调用密钥**做左侧索引。 `member` 为显示名。相同显示名的记录会合并。 `label` 可选，用于区分同一成员的多把密钥。页面只呈现显示名、标签和脱敏后的密钥。配置文件应保留在服务端数据目录。原子替换配置文件后，点「更新统计」即可按新的对应关系归并历史记录。
+
+### 安装组内版
+
+从 [fork 的发布页](https://github.com/learner20230724/codex-token-usage/releases)下载与 CLIProxyAPI 主机系统和架构匹配的压缩包，按[下文安装步骤](#install-manually)放入原插件所在目录。升级时沿用同一个插件标识和用量数据库。替换前备份旧插件文件，重启 CLIProxyAPI 让新版本生效。首次先在测试实例验证。
 
 ## Features
 
@@ -204,11 +228,11 @@ go test ./...
 Release assets are named in the CLIProxyAPI plugin store format:
 
 ```text
-codex-token-usage_0.1.45_linux_amd64.zip
-codex-token-usage_0.1.45_linux_arm64.zip
-codex-token-usage_0.1.45_windows_amd64.zip
-codex-token-usage_0.1.45_darwin_amd64.zip
-codex-token-usage_0.1.45_darwin_arm64.zip
+codex-token-usage_0.1.46-team.1_linux_amd64.zip
+codex-token-usage_0.1.46-team.1_linux_arm64.zip
+codex-token-usage_0.1.46-team.1_windows_amd64.zip
+codex-token-usage_0.1.46-team.1_darwin_amd64.zip
+codex-token-usage_0.1.46-team.1_darwin_arm64.zip
 checksums.txt
 ```
 
