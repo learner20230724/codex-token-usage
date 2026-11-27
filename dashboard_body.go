@@ -5,7 +5,7 @@ const dashboardBody = `</style>
 <body>
 <main>
   <div class="hero">
-    <div><h1>CPA Token Usage</h1><div class="hint" id="pool-hero-hint">按账号聚合 CPA usage：Token 消耗、缓存率、请求健康、账号当前上报的动态额度窗口和最近异常。</div></div>
+    <div><h1>账号用量</h1><div class="hint" id="pool-hero-hint">按账号聚合 CPA usage：Token 消耗、缓存率、请求健康、账号当前上报的动态额度窗口和最近异常。</div></div>
     <div class="controls">
       <input id="key" class="fallback-key" type="password" autocomplete="current-password" aria-label="CPA 管理密码备用输入" placeholder="管理密钥备用输入">
       <button id="auth-import-open" class="ghost" type="button">账号 JSON 导入</button>

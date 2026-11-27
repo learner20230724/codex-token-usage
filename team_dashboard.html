@@ -7,21 +7,27 @@
 <style>
 :root {
   color-scheme: light;
-  --bg: #f4f5f8;
+  --bg: #faf9f7;
   --surface: #fff;
-  --text: #191b2b;
-  --muted: #585f75;
-  --line: #e3e5ed;
-  --track: #edeff6;
-  --accent: #4c3ad1;
-  --focus: #644eee;
-  --tint: #f3f0ff;
+  --quota-fill: #d49d14;
+  --plan-bg: #fce483;
+  --plan-text: #4c3500;
+  --text: #24221f;
+  --muted: #666158;
+  --line: #e7e4df;
+  --track: #eeebe7;
+  --accent: #33302b;
+  --focus: #594bd3;
+  --tint: #f3f0ec;
   font-family: "DM Sans", system-ui, "Microsoft YaHei", sans-serif;
 }
 :root[data-theme="dark"] {
   color-scheme: dark;
   --bg: #12121a;
-  --surface: #1b1c27;
+  --surface: #232222;
+  --quota-fill: #e6b643;
+  --plan-bg: #5e450c;
+  --plan-text: #ffe396;
   --text: #f0eff8;
   --muted: #adb0c6;
   --line: #343648;
@@ -33,7 +39,8 @@
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme]) {
     color-scheme: dark;
-    --bg: #12121a; --surface: #1b1c27; --text: #f0eff8; --muted: #adb0c6;
+    --bg: #12121a; --surface: #232222;
+    --quota-fill: #e6b643; --plan-bg: #5e450c; --plan-text: #ffe396; --text: #f0eff8; --muted: #adb0c6;
     --line: #343648; --track: #303144; --accent: #bcb0ff; --focus: #b19dff; --tint: #292242;
   }
 }
@@ -52,7 +59,7 @@ button, select {
 button { cursor: pointer; }
 button:disabled { cursor: wait; opacity: .65; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.top, .controls, .section-head, .guide, .quota-line, .member-stat {
+.top, .controls, .section-head, .guide, .member-stat {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
 }
 .top { margin-bottom: 15px; flex-wrap: wrap; }
@@ -63,7 +70,7 @@ button:disabled { cursor: wait; opacity: .65; }
 #status:not(:empty) { margin-bottom: 13px; }
 .fallback-key { display: none; width: min(100%, 280px); padding: 10px 12px; border-radius: 9px; margin-bottom: 14px; border: 1px solid var(--line); }
 .fallback-key.on { display: block; }
-.overview { display: grid; grid-template-columns: minmax(0, 1fr) minmax(240px, .40fr); gap: 14px; }
+.overview { display: grid; grid-template-columns: minmax(280px, .55fr) minmax(0, 1fr); gap: 14px; }
 .card { min-width: 0; padding: 19px; background: var(--surface); border: 1px solid var(--line); border-radius: 17px; }
 .section-head { align-items: baseline; }
 .sub, .quota-note, .center-label, .key-mask, .empty { color: var(--muted); font-size: .82rem; }
@@ -97,12 +104,38 @@ button:disabled { cursor: wait; opacity: .65; }
 .guide { background: var(--tint); padding: 7px 8px 7px 11px; border-radius: 10px; font-size: .82rem; margin-top: 10px; }
 .guide button { min-height: 32px; flex: none; }
 .member-list.guiding .member:first-child { outline: 2px solid var(--focus); outline-offset: -2px; }
-.quota-list { margin-top: 13px; display: grid; gap: 10px; }
-.quota-item { border-radius: 12px; background: var(--bg); padding: 12px; }
-.quota-line strong { color: var(--accent); font-size: 1.16rem; white-space: nowrap; }
-.quota-item meter { display: block; width: 100%; height: 10px; margin: 8px 0; }
-.quota-item meter::-webkit-meter-optimum-value { background: var(--accent); }
-.quota-note { line-height: 1.55; padding-top: 3px; }
+.account-card { align-self: start; }
+.quota-list { margin-top: 13px; display: grid; gap: 13px; }
+.account-meta { display: grid; gap: 8px; margin: 0; }
+.account-meta > div, .credit-row, .limit-title {
+  display: flex; align-items: baseline; justify-content: space-between; gap: 10px;
+  font-size: .84rem;
+}
+.account-meta dt, .credit-row > span:first-child { color: var(--muted); }
+.account-meta dd { margin: 0; text-align: end; font-weight: 650; }
+.plan-badge { border: 1px solid var(--quota-fill); border-radius: 999px; background: var(--plan-bg); color: var(--plan-text); padding: 2px 8px; }
+.credit-dates { display: grid; gap: 5px; padding: 0; margin: 0; list-style: none; }
+.credit-row { border: 1px solid var(--line); border-radius: 7px; padding: 6px 8px; }
+.quota-limit { display: grid; gap: 7px; min-width: 0; }
+.limit-title { flex-wrap: wrap; }
+.limit-title strong { white-space: nowrap; }
+.limit-title time { color: var(--muted); font-weight: normal; white-space: nowrap; }
+.quota-track { height: 6px; border-radius: 99px; background: var(--track); overflow: hidden; }
+.quota-track > span { height: 100%; display: block; border-radius: inherit; background: var(--quota-fill); }
+.quota-note { line-height: 1.55; }
+.member-edit { min-height: 34px; }
+dialog { width: min(690px, calc(100% - 28px)); max-height: 86vh; padding: 20px; border: 1px solid var(--line); border-radius: 15px; background: var(--surface); color: var(--text); }
+dialog::backdrop { background: #15130e66; }
+.editor-rename, .editor-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.editor-rename { margin-top: 13px; }
+.editor-actions { justify-content: flex-end; margin-top: 15px; }
+.editor-rename input { width: 132px; }
+.editor-table { min-width: 420px; }
+.editor-table input { width: 100%; }
+.editor-table td, .editor-table th { text-align: start; }
+.editor-table td:last-child { white-space: normal; }
+.editor-input { min-height: 35px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 8px; background: var(--bg); color: var(--text); }
+.editor-status { color: var(--muted); margin-top: 10px; font-size: .85rem; }
 .keys-card { margin-top: 14px; }
 #key-selection { flex: 1; text-align: right; }
 #show-all { min-height: 32px; flex: none; }
@@ -119,7 +152,7 @@ tbody tr:last-child td { border-bottom: 0; }
 .empty { padding: 15px 0 2px; line-height: 1.5; }
 @media (max-width: 810px) {
   .overview { grid-template-columns: 1fr; }
-  .quota-list { grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); }
+
 }
 @media (max-width: 535px) {
   main { width: calc(100% - 24px); padding-top: 18px; }
@@ -143,14 +176,17 @@ tbody tr:last-child td { border-bottom: 0; }
         <option value="30d">最近 30 天</option>
         <option value="all">全部记录</option>
       </select>
-      <button id="refresh" class="refresh" type="button">更新统计</button>
+      <button id="refresh" class="refresh" type="button">更新数据</button>
     </div>
   </header>
   <p id="status" role="status" aria-live="polite"></p>
   <input id="key" class="fallback-key" type="password" autocomplete="current-password" aria-label="管理密钥" placeholder="管理密钥">
-  <div id="report" hidden>
-    <div class="overview">
-      <section class="card" aria-labelledby="member-heading">
+  <div class="overview">
+      <section id="quota-section" class="card account-card" aria-labelledby="quota-heading" hidden>
+        <h2 id="quota-heading">共享账号额度</h2>
+        <div class="quota-list" id="quota" aria-live="polite"></div>
+      </section>
+      <section id="member-section" class="card" aria-labelledby="member-heading" hidden>
         <div class="section-head">
           <h2 id="member-heading">成员用量占比</h2>
           <p class="sub" id="request-count"></p>
@@ -166,27 +202,45 @@ tbody tr:last-child td { border-bottom: 0; }
           <div id="members" class="member-list" aria-label="按成员查看密钥"></div>
         </div>
       </section>
-      <section class="card" aria-labelledby="quota-heading">
-        <h2 id="quota-heading">Codex 共享额度</h2>
-        <div class="quota-list" id="quota"></div>
-      </section>
-    </div>
-    <section class="card keys-card" aria-labelledby="keys-heading">
+  </div>
+    <section id="report" class="card keys-card" aria-labelledby="keys-heading" hidden>
       <div class="section-head">
         <h2 id="keys-heading">密钥用量</h2>
         <p class="sub" id="key-selection"></p>
         <button id="show-all" type="button" hidden>显示全组</button>
+        <button id="edit-members" class="member-edit" type="button">编辑成员</button>
       </div>
       <p id="keys-empty" class="empty" hidden>这个统计时段暂无调用记录。</p>
       <div class="table-wrap" id="table-wrap" tabindex="0" role="region" aria-label="密钥用量明细">
         <table>
-          <thead><tr><th scope="col">成员</th><th scope="col">密钥</th><th scope="col">请求</th><th scope="col">失败</th><th scope="col">输入 Token</th><th scope="col">输出 Token</th><th scope="col">总 Token</th></tr></thead>
+          <thead><tr><th scope="col">成员</th><th scope="col">密钥</th><th scope="col">请求</th><th scope="col">失败</th><th scope="col">输入词元</th><th scope="col">输出词元</th><th scope="col">总词元</th></tr></thead>
           <tbody id="keys"></tbody>
         </table>
       </div>
     </section>
-  </div>
 </main>
+<dialog id="member-editor" aria-labelledby="editor-title">
+  <h2 id="editor-title">编辑成员</h2>
+  <form id="editor-form">
+    <div class="editor-rename" id="editor-rename" hidden>
+      <select id="rename-from" aria-label="要改名的成员"></select>
+      <input id="rename-to" class="editor-input" maxlength="80" placeholder="新显示名" aria-label="新显示名">
+      <button id="rename-member" type="button">批量改名</button>
+    </div>
+    <p id="editor-status" class="editor-status" role="status" aria-live="polite"></p>
+    <div class="table-wrap" id="editor-table" hidden>
+      <table class="editor-table">
+        <thead><tr><th scope="col">密钥</th><th scope="col">成员显示名</th><th scope="col">密钥备注</th></tr></thead>
+        <tbody id="editor-rows"></tbody>
+      </table>
+    </div>
+    <div class="editor-actions">
+      <button id="editor-cancel" type="button">取消</button>
+      <button id="editor-reload" type="button" hidden>重新读取成员</button>
+      <button id="editor-save" class="refresh" type="submit" disabled>保存</button>
+    </div>
+  </form>
+</dialog>
 <script>
 __DASHBOARD_AUTH__
 const keyEl = document.getElementById('key');
@@ -194,11 +248,12 @@ const statusEl = document.getElementById('status');
 const refresh = document.getElementById('refresh');
 const windowEl = document.getElementById('window');
 const reportEl = document.getElementById('report');
+const memberSection = document.getElementById('member-section');
 const memberList = document.getElementById('members');
 const palette = ['#7359f7','#23c6ab','#ffa061','#ea69bb','#3eb2f0','#e4ba49','#a483ff','#55c372'];
 const number = new Intl.NumberFormat('zh-CN');
 const compact = new Intl.NumberFormat('zh-CN', {notation: 'compact', maximumFractionDigits: 1});
-const dateTime = new Intl.DateTimeFormat('zh-CN', {month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
+const dateTime = new Intl.DateTimeFormat('zh-CN', {month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23'});
 const guideKey = 'cpa_team_usage_guide_seen';
 let report, selected = null, requestController;
 let rejectedKey = '';
@@ -252,8 +307,8 @@ function renderRing() {
   const count = active ? active.total_tokens : total;
   const ringValue = document.getElementById('ring-value');
   ringValue.textContent = compact.format(count);
-  ringValue.title = number.format(count) + ' Token';
-  document.getElementById('ring-label').textContent = active ? memberName(active.member) + ' · ' + (total ? percent(count * 100 / total) : '0%') : '全组 Token';
+  ringValue.title = number.format(count) + ' 词元';
+  document.getElementById('ring-label').textContent = active ? memberName(active.member) + ' · ' + (total ? percent(count * 100 / total) : '0%') : '全组词元';
 }
 function renderMembers() {
   memberList.replaceChildren();
@@ -279,40 +334,6 @@ function renderMembers() {
   memberList.classList.toggle('guiding', guide);
   updateSelection();
 }
-function quotaLabel(quota) {
-  const seconds = quota.duration_seconds;
-  if (!seconds) return quota.kind === 'primary' ? '额度窗口 1' : '额度窗口 2';
-  if (seconds % 86400 === 0) return (seconds / 86400) + ' 天窗口';
-  if (seconds % 3600 === 0) return (seconds / 3600) + ' 小时窗口';
-  if (seconds % 60 === 0) return (seconds / 60) + ' 分钟窗口';
-  return seconds + ' 秒窗口';
-}
-function renderQuota() {
-  const list = document.getElementById('quota');
-  list.replaceChildren();
-  if (!report.quota.length) {
-    const message = report.quota_state === 'multiple_accounts' ? '检测到多个 Codex 账号，无法显示单个共享额度。' : '暂无有效额度记录。';
-    list.append(node('p', message, 'quota-note'));
-    return;
-  }
-  for (const quota of report.quota) {
-    const label = quotaLabel(quota);
-    const card = node('div', undefined, 'quota-item');
-    const line = node('div', undefined, 'quota-line');
-    line.append(node('span', label), node('strong', quota.remaining_percent == null ? '剩余未知' : '剩余 ' + percent(quota.remaining_percent)));
-    card.append(line);
-    if (quota.remaining_percent != null) {
-      const meter = node('meter');
-      meter.max = 100;
-      meter.value = quota.remaining_percent;
-      meter.setAttribute('aria-label', label + '剩余额度');
-      card.append(meter);
-    }
-    card.append(node('p', '下次刷新 ' + (quota.reset_at ? formatDate(quota.reset_at) : '暂无记录'), 'quota-note'));
-    card.append(node('p', '采集于 ' + formatDate(quota.observed_at), 'quota-note'));
-    list.append(card);
-  }
-}
 function renderKeys() {
   const keys = selected === null ? report.keys : report.keys.filter(key => key.member === selected);
   const tbody = document.getElementById('keys');
@@ -332,15 +353,25 @@ function renderKeys() {
   document.getElementById('key-selection').textContent = selected === null ? '全组' : memberName(selected);
   document.getElementById('show-all').hidden = selected === null;
 }
+function currentTeamKey() {
+  const storedKey = cpaStoredManagementKey();
+  return keyEl.value.trim() || (storedKey !== rejectedKey ? storedKey : '');
+}
+function teamHeaders(key) {
+  return {Authorization: 'Bearer ' + key, Accept: 'application/json'};
+}
+async function loadPage() {
+  await Promise.all([loadReport(), loadTeamQuota()]);
+}
 async function loadReport() {
   requestController?.abort();
   const controller = new AbortController();
   requestController = controller;
-  const storedKey = cpaStoredManagementKey();
-  const key = keyEl.value.trim() || (storedKey !== rejectedKey ? storedKey : '');
+  const key = currentTeamKey();
   if (!key) {
     refresh.disabled = false;
     reportEl.hidden = true;
+    memberSection.hidden = true;
     statusEl.textContent = '请输入管理密钥以查看组内用量。';
     showFallbackKeyInput();
     return;
@@ -348,10 +379,9 @@ async function loadReport() {
   keyEl.classList.remove('on');
   refresh.disabled = true;
   statusEl.textContent = '正在读取统计…';
-  if (report?.window !== windowEl.value) reportEl.hidden = true;
   try {
     const res = await fetch('__TEAM_USAGE_API__?window=' + encodeURIComponent(windowEl.value), {
-      headers: {Authorization: 'Bearer ' + key, Accept: 'application/json'},
+      headers: teamHeaders(key),
       signal: controller.signal
     });
     if (controller !== requestController) return;
@@ -359,6 +389,9 @@ async function loadReport() {
       rejectedKey = key;
       keyEl.value = '';
       reportEl.hidden = true;
+      memberSection.hidden = true;
+      hideTeamQuota();
+      closeMemberEditor();
       statusEl.textContent = '管理密钥无效，请重新输入。';
       showFallbackKeyInput();
       return;
@@ -369,15 +402,17 @@ async function loadReport() {
     }
     const next = await res.json();
     if (controller !== requestController) return;
+    rejectedKey = '';
     report = next;
     if (!report.members.some(member => member.member === selected)) selected = null;
     document.getElementById('request-count').textContent = number.format(report.totals.requests) + ' 次请求';
     renderMembers();
     renderRing();
-    renderQuota();
     renderKeys();
     reportEl.hidden = false;
+    memberSection.hidden = false;
     statusEl.textContent = '统计于 ' + formatDate(report.generated_at);
+    return true;
   } catch (error) {
     if (error.name !== 'AbortError' && controller === requestController) statusEl.textContent = error.message;
   } finally {
@@ -401,15 +436,18 @@ document.getElementById('show-all').onclick = () => {
   selectMember(selected);
   memberList.querySelector('button')?.focus();
 };
-refresh.onclick = loadReport;
+__TEAM_QUOTA_SCRIPT__
+__TEAM_MEMBER_EDITOR_SCRIPT__
+refresh.onclick = loadPage;
 windowEl.onchange = loadReport;
 window.addEventListener('storage', event => {
   if (event.key !== 'cli-proxy-auth') return;
   keyEl.value = '';
-  loadReport();
+  closeMemberEditor();
+  loadPage();
 });
-keyEl.onkeydown = event => { if (event.key === 'Enter') loadReport(); };
-loadReport();
+keyEl.onkeydown = event => { if (event.key === 'Enter') loadPage(); };
+loadPage();
 </script>
 </body>
 </html>

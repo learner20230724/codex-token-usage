@@ -17,6 +17,8 @@ import (
 
 const (
 	teamUsageAPI      = "/v0/management/plugins/" + pluginID + "/team-usage"
+	teamQuotaAPI      = "/v0/management/plugins/" + pluginID + "/team-quota"
+	teamMembersAPI    = "/v0/management/plugins/" + pluginID + "/team-members"
 	teamUsageResource = "/v0/resource/plugins/" + pluginID + "/team-usage"
 	teamMembersFile   = "team-members.json"
 )
@@ -68,8 +70,6 @@ type teamUsageReport struct {
 	Totals      teamUsageTotals   `json:"totals"`
 	Members     []teamMemberUsage `json:"members"`
 	Keys        []teamKeyUsage    `json:"keys"`
-	QuotaState  string            `json:"quota_state"`
-	Quota       []teamQuotaWindow `json:"quota"`
 }
 
 func handleTeamUsage(req managementRequest) managementResponse {
@@ -86,9 +86,6 @@ func handleTeamUsage(req managementRequest) managementResponse {
 	if err == nil {
 		now := time.Now()
 		report, queryErr := queryTeamUsage(ctx, db, firstQuery(req.Query, "window", "7d"), now, assignments)
-		if queryErr == nil {
-			queryErr = report.readQuota(ctx, db, now)
-		}
 		if queryErr == nil {
 			return jsonResponse(http.StatusOK, report)
 		}
@@ -115,7 +112,7 @@ func readTeamAssignments() (map[string]teamKeyAssignment, error) {
 	for key, assignment := range assignments {
 		assignment.Member = strings.TrimSpace(assignment.Member)
 		assignment.Label = strings.TrimSpace(assignment.Label)
-		if key == "" || key != strings.TrimSpace(key) || assignment.Member == "" {
+		if key == "" || key != strings.TrimSpace(key) || (assignment.Member == "" && assignment.Label == "") {
 			return nil, errors.New("invalid team member assignment")
 		}
 		// Configured display text must never publish a configured key verbatim.
@@ -134,7 +131,7 @@ func queryTeamUsage(ctx context.Context, db *sql.DB, window string, now time.Tim
 	since, label := windowStartAt(window, now)
 	report := teamUsageReport{
 		Window: label, GeneratedAt: now.Unix(),
-		Members: []teamMemberUsage{}, Keys: []teamKeyUsage{}, Quota: []teamQuotaWindow{},
+		Members: []teamMemberUsage{}, Keys: []teamKeyUsage{},
 	}
 	rows, err := db.QueryContext(ctx, `
 SELECT api_key, COUNT(*), COALESCE(SUM(failed),0), COALESCE(SUM(input_tokens),0),
@@ -200,11 +197,36 @@ ORDER BY api_key`, since, now.Unix())
 	return report, nil
 }
 
-func (report *teamUsageReport) readQuota(ctx context.Context, db *sql.DB, now time.Time) error {
+type teamQuotaReport struct {
+	State     string            `json:"state"`
+	AuthIndex string            `json:"auth_index,omitempty"`
+	AccountID string            `json:"account_id,omitempty"`
+	PlanType  string            `json:"plan_type,omitempty"`
+	Windows   []teamQuotaWindow `json:"windows"`
+}
+
+func handleTeamQuota(req managementRequest) managementResponse {
+	if req.Method != http.MethodGet {
+		return jsonResponse(http.StatusMethodNotAllowed, map[string]string{"error": "method_not_allowed"})
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	db, _, err := globalStore.open(ctx)
+	if err == nil {
+		report, queryErr := readTeamQuota(ctx, db, time.Now())
+		if queryErr == nil {
+			return jsonResponse(http.StatusOK, report)
+		}
+	}
+	return jsonResponse(http.StatusInternalServerError, map[string]string{"error": "team_quota_failed"})
+}
+
+func readTeamQuota(ctx context.Context, db *sql.DB, now time.Time) (teamQuotaReport, error) {
+	report := teamQuotaReport{State: "unavailable", Windows: []teamQuotaWindow{}}
 	since := now.Add(-35 * 24 * time.Hour).Unix()
 	accounts, err := queryAccounts(ctx, db, since, -1, "codex")
 	if err != nil {
-		return err
+		return report, err
 	}
 	configured := readConfiguredAuthAccounts()
 	accounts = filterCurrentConfiguredAccounts(mergeConfiguredAccounts(accounts, configured), configured, globalCodexAuthSource.authoritative())
@@ -216,19 +238,24 @@ func (report *teamUsageReport) readQuota(ctx context.Context, db *sql.DB, now ti
 	}
 	switch len(active) {
 	case 0:
-		report.QuotaState = "unavailable"
-		return nil
+		return report, nil
 	case 1:
-		report.Quota = readTeamQuotaWindows(ctx, db, active[0], since, now.Unix())
+		account := active[0]
+		report.State = "available"
+		report.PlanType = account.PlanType
+		report.Windows = readTeamQuotaWindows(ctx, db, account, since, now.Unix())
+		// Only a current host credential can be used for the read-only gateway calls.
+		if current, ok := matchCodexHostAuthInventoryExact(invalidAuthRow{
+			AuthIndex: account.AuthIndex, AuthID: account.AuthID, AuthFile: account.AuthFile,
+			AuthSourceKind: account.AuthSourceKind,
+		}, configured); ok && current.RuntimeRegistered {
+			report.AuthIndex = current.AuthIndex
+			report.AccountID = current.ChatGPTAccountID
+		}
 	default:
-		report.QuotaState = "multiple_accounts"
-		return nil
+		report.State = "multiple_accounts"
 	}
-	report.QuotaState = "unavailable"
-	if len(report.Quota) > 0 {
-		report.QuotaState = "available"
-	}
-	return ctx.Err()
+	return report, ctx.Err()
 }
 
 func readTeamQuotaWindows(ctx context.Context, db *sql.DB, account accountRow, since, now int64) []teamQuotaWindow {

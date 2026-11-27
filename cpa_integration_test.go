@@ -209,9 +209,16 @@ plugins:
 		t.Fatalf("empty authenticated team report: HTTP %d, %v: %s", status, err, body)
 	}
 	if body, status, err := request(http.MethodGet, "/v8/management/plugins", managementSecret, ""); err != nil ||
-		status != http.StatusOK || !strings.Contains(string(body), "组内用量") || !strings.Contains(string(body), "Token Usage") {
+		status != http.StatusOK || !strings.Contains(string(body), "组内用量") || !strings.Contains(string(body), "账号用量") {
 		t.Fatalf("registered plugin menus: HTTP %d, %v: %s", status, err, body)
 	}
+	if _, status, err := request(http.MethodGet, teamQuotaAPI, accessSecret, ""); err != nil || status != http.StatusUnauthorized {
+		t.Fatalf("team quota with client key: HTTP %d, %v", status, err)
+	}
+	if _, status, err := request(http.MethodPost, teamMembersAPI, accessSecret, "{}"); err != nil || status != http.StatusUnauthorized {
+		t.Fatalf("team editor with client key: HTTP %d, %v", status, err)
+	}
+	testCPATeamMemberEditor(t, filepath.Join(parent, "data", "team-members.json"), request)
 	if _, code, err := request(http.MethodGet, summaryPath, "", ""); err != nil || code != http.StatusUnauthorized {
 		t.Fatalf("management authorization: status=%d, err=%v", code, err)
 	}

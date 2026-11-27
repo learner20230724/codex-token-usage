@@ -2,17 +2,19 @@
 
 CPA Token Usage is a CLIProxyAPI plugin for Codex account operation dashboards and AI provider usage analytics.
 
-Current version: `0.1.46-team.1`
+Current version: `0.1.46-team.2`
 
 ## 组内用量
 
-安装插件后，在 CLIProxyAPI 管理端的侧栏「插件」区展开「CPA Token Usage」，再打开「组内用量」。已有的「Token Usage」入口仍可使用。拥有管理端访问权限的人都可以看全组用量。点击成员可以筛选密钥明细。管理端没有保存登录状态时，页面会提示输入管理密钥。
+安装插件后，在 CLIProxyAPI 管理端的侧栏「插件」区展开「CPA 用量统计」，再打开「组内用量」。已有的「账号用量」入口仍可使用。拥有管理端访问权限的人都可以看全组用量。点击成员可以筛选密钥明细。管理端没有保存登录状态时，页面会提示输入管理密钥。
 
-圆环图按所选时段内、经 Codex 账号池处理的请求记录分配用量占比。成员用量来自客户端调用密钥。同一成员可以对应多把密钥，未配置的密钥归入「未归属」。模型用量和共享账号额度分别显示。额度读取已记录的上游快照，包含仍有效的剩余比例、下次刷新时间和采集时间。存在多个活跃账号时，页面会提示存在多个账号。
+圆环图按所选时段内、经 Codex 账号池处理的请求记录分配用量占比。同一成员可以对应多把客户端调用密钥，未配置的密钥归入「未归属」。顶部「共享账号额度」沿用管理端的只读查询，显示套餐、续期时间、点数余额、主动重置机会和当前限额。切换时段时保留额度卡。查询暂时不可用时，用仍有效的本地限额记录补充显示。
 
 ### 配置成员对应关系
 
-在插件数据目录创建 `team-members.json`。默认路径为 `~/.cli-proxy-api/plugins/codex-token-usage/team-members.json`。设置 `CPA_TOKEN_USAGE_DIR` 时用该目录。文件由 CLIProxyAPI 的运行用户读取，Linux 和 macOS 上建议权限为 `0600`。以下内容使用虚构密钥和名称。
+在「密钥用量」中打开「编辑成员」，可为已记录的密钥填写显示名和备注，也可批量改名。保存后，历史用量按新的对应关系显示。
+
+如需预先配置还未使用的密钥，在插件数据目录创建 `team-members.json`。默认路径为 `~/.cli-proxy-api/plugins/codex-token-usage/team-members.json`。设置 `CPA_TOKEN_USAGE_DIR` 时用该目录。文件由 CLIProxyAPI 的运行用户读取，Linux 和 macOS 上建议权限为 `0600`。以下内容使用虚构密钥和名称。
 
 ```json
 {
@@ -22,7 +24,7 @@ Current version: `0.1.46-team.1`
 }
 ```
 
-用完整的**客户端调用密钥**做左侧索引。 `member` 为显示名。相同显示名的记录会合并。 `label` 可选，用于区分同一成员的多把密钥。页面只呈现显示名、标签和脱敏后的密钥。配置文件应保留在服务端数据目录。原子替换配置文件后，点「更新统计」即可按新的对应关系归并历史记录。
+用完整的**客户端调用密钥**做左侧索引。 `member` 为显示名。相同显示名的记录会合并。 `label` 可选，用于区分同一成员的多把密钥。页面只呈现显示名、标签和脱敏后的密钥。配置文件应保留在服务端数据目录。原子替换配置文件后，点「更新数据」即可按新的对应关系归并历史记录。
 
 ### 安装组内版
 
@@ -228,11 +230,11 @@ go test ./...
 Release assets are named in the CLIProxyAPI plugin store format:
 
 ```text
-codex-token-usage_0.1.46-team.1_linux_amd64.zip
-codex-token-usage_0.1.46-team.1_linux_arm64.zip
-codex-token-usage_0.1.46-team.1_windows_amd64.zip
-codex-token-usage_0.1.46-team.1_darwin_amd64.zip
-codex-token-usage_0.1.46-team.1_darwin_arm64.zip
+codex-token-usage_0.1.46-team.2_linux_amd64.zip
+codex-token-usage_0.1.46-team.2_linux_arm64.zip
+codex-token-usage_0.1.46-team.2_windows_amd64.zip
+codex-token-usage_0.1.46-team.2_darwin_amd64.zip
+codex-token-usage_0.1.46-team.2_darwin_arm64.zip
 checksums.txt
 ```
 

@@ -87,7 +87,7 @@ const (
 )
 
 var (
-	pluginVersion    = "0.1.46-team.1"
+	pluginVersion    = "0.1.46-team.2"
 	pluginAuthor     = "Codex Token Usage Contributors"
 	pluginRepository = "https://github.com/learner20230724/codex-token-usage"
 )
@@ -450,7 +450,7 @@ func handleMethod(method string, request []byte) ([]byte, error) {
 		return okJSON(pluginRegisterResponse{
 			SchemaVersion: 1,
 			Metadata: pluginMetadata{
-				Name:             "CPA Token Usage",
+				Name:             "CPA 用量统计",
 				Version:          pluginVersion,
 				Author:           pluginAuthor,
 				GitHubRepository: pluginRepository,
@@ -463,7 +463,10 @@ func handleMethod(method string, request []byte) ([]byte, error) {
 		return okJSON(managementRegistrationResponse{
 			Routes: []managementRoute{
 				{Method: "GET", Path: "/plugins/codex-token-usage/summary", Description: "Token usage summary JSON."},
-				{Method: "GET", Path: "/plugins/" + pluginID + "/team-usage", Description: "Read-only team usage and shared quota report."},
+				{Method: "GET", Path: "/plugins/" + pluginID + "/team-usage", Description: "Team usage report."},
+				{Method: "GET", Path: "/plugins/" + pluginID + "/team-quota", Description: "Quota account identity and cached observations."},
+				{Method: "GET", Path: "/plugins/" + pluginID + "/team-members", Description: "Masked team member assignments."},
+				{Method: "POST", Path: "/plugins/" + pluginID + "/team-members", Description: "Save team member assignments."},
 				{Method: "GET", Path: "/plugins/codex-token-usage/provider-report", Description: "Provider usage, cost, and shared budget report."},
 				{Method: "GET", Path: "/plugins/codex-token-usage/export", Description: "Token usage CSV/JSON export."},
 				{Method: "POST", Path: "/plugins/codex-token-usage/autobans/release", Description: "Manually release active Codex 429 auto-bans."},
@@ -477,7 +480,7 @@ func handleMethod(method string, request []byte) ([]byte, error) {
 				{Method: "GET", Path: "/plugins/codex-token-usage/quota-activation/run", Description: "Poll a one-shot quota activation run."},
 			},
 			Resources: []resourceRoute{
-				{Path: "/dashboard", Menu: "Token Usage", Description: "Account token usage dashboard."},
+				{Path: "/dashboard", Menu: "账号用量", Description: "Codex 账号和服务商用量。"},
 				{Path: "/team-usage", Menu: "组内用量", Description: "成员调用用量和共享 Codex 额度。"},
 			},
 		})
@@ -566,6 +569,12 @@ func pluginConfigFields() []configField {
 func handleManagement(req managementRequest) managementResponse {
 	if req.Path == teamUsageAPI {
 		return handleTeamUsage(req)
+	}
+	if req.Path == teamQuotaAPI {
+		return handleTeamQuota(req)
+	}
+	if req.Path == teamMembersAPI {
+		return handleTeamMembers(req)
 	}
 	if req.Path == teamUsageResource {
 		return managementResponse{
